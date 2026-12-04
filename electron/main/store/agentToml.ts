@@ -39,6 +39,11 @@ export interface AgentConfig {
    */
   allowShell: boolean
   /**
+   * Run MCP tools without the approval banner, and built-in tools still ask.
+   * Off unless the file says so.
+   */
+  allowMcp: boolean
+  /**
    * The project new sessions on this agent are filed under, unless the caller
    * names one. Null when the agent has no default.
    */
@@ -157,6 +162,7 @@ export function parseAgentToml(agentId: string, source: string): AgentConfig {
     hidden: optionalBoolean(agentId, table, 'hidden'),
     autoApprove: optionalBoolean(agentId, table, 'auto_approve', true),
     allowShell: optionalBoolean(agentId, table, 'allow_shell'),
+    allowMcp: optionalBoolean(agentId, table, 'allow_mcp'),
     defaultProjectId: optionalString(agentId, table, 'default_project'),
   }
 
@@ -176,6 +182,7 @@ export function serializeAgentToml(config: AgentConfig): string {
     hidden: config.hidden,
     auto_approve: config.autoApprove,
     allow_shell: config.allowShell,
+    allow_mcp: config.allowMcp,
   }
   // Omitted rather than written empty, so a file with no default says nothing
   // about one — which is also what clearing it has to leave behind.

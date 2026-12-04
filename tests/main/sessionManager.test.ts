@@ -561,6 +561,25 @@ describe('SessionManager — what the runner is given', () => {
     expect(runnerStub.run.mock.calls[0]?.[1]).not.toHaveProperty('autoApprove')
   })
 
+  test('tells the runner to allow MCP tools when the agent opted in, and never on a planning turn', async () => {
+    runnerStub.run.mockImplementation(streamOf([]))
+    const board = [{ ...AGENTS[0]!, allowMcp: true }]
+    const manager = new SessionManager(
+      { findAll: () => board, findById: (id: string) => board.find((a) => a.id === id) ?? null } as never,
+      sessions,
+      { findAll: () => SKILLS } as never,
+      { findAll: () => [] } as never,
+      usage,
+    )
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'go')
+    expect(runnerStub.run.mock.calls[0]?.[1]).toMatchObject({ allowMcp: true })
+
+    await manager.send(session.id, 'plan it', { planMode: true })
+    expect(runnerStub.run.mock.calls[1]?.[1]).not.toHaveProperty('allowMcp')
+  })
+
   test('passes only the skills this agent has enabled', async () => {
     runnerStub.run.mockImplementation(streamOf([]))
 

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import type { Agent, ModelInfo } from "@shared/types";
+import { hasApprovalBanner } from "@shared/approvals";
 import { useShallow } from "zustand/shallow";
 import {
   AutoApproveField,
   ShellField,
+  McpField,
   ChipField,
   DefaultProjectField,
   HarnessModelPicker,
@@ -83,6 +85,7 @@ export function EditAgentModal({ agent }: EditAgentModalProps) {
         defaultProjectId: draft.defaultProjectId,
         autoApprove: draft.autoApprove,
         allowShell: draft.allowShell,
+        allowMcp: draft.allowMcp,
       });
       // Re-read rather than patching locally, so the UI reflects the file.
       setAgents(await window.roster.agents.list());
@@ -174,13 +177,20 @@ export function EditAgentModal({ agent }: EditAgentModalProps) {
         <AutoApproveField
           on={draft.autoApprove}
           onToggle={() => patchDraft({ autoApprove: !draft.autoApprove })}
-          supported={runnerId === "claude"}
+          supported={hasApprovalBanner(runnerId)}
         />
 
         <ShellField
           on={draft.allowShell}
           onToggle={() => patchDraft({ allowShell: !draft.allowShell })}
-          supported={runnerId === "claude"}
+          supported={hasApprovalBanner(runnerId)}
+          autoApproveOn={draft.autoApprove}
+        />
+
+        <McpField
+          on={draft.allowMcp}
+          onToggle={() => patchDraft({ allowMcp: !draft.allowMcp })}
+          supported={hasApprovalBanner(runnerId)}
           autoApproveOn={draft.autoApprove}
         />
 

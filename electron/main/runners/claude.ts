@@ -12,6 +12,7 @@ import { PLAN_TOOL_NAMES } from './planTools'
 import { MEMORY_TOOL_NAMES } from './memoryTools'
 import { SCHEDULE_TOOL_NAMES } from './scheduleTools'
 import type { ApprovalDecision, EnabledSkill, Runner, RunnerEvent, StartOptions } from './types'
+import { decideAutoApprove } from './approvalPolicy'
 import { rosterHome } from '../store/paths'
 import { ROSTER_PLUGIN_NAME } from '../store/skillPlugin'
 
@@ -26,14 +27,9 @@ export function shouldAutoApprove(
   input: Record<string, unknown>,
   autoApprove: boolean,
   allowShell = false,
+  allowMcp = false,
 ): boolean {
-  if (toolName === EXIT_PLAN_MODE) return false
-  // Judged by the field being present, not by parsing it: a malformed
-  // question must not slip through as an ordinary call and be answered blank.
-  if ('questions' in input || toolName === 'AskUserQuestion') return false
-  if (autoApprove) return true
-  // Shell on its own: every other tool still asks.
-  return allowShell && toolName === SHELL_TOOL
+  return decideAutoApprove(toolName, input, { autoApprove, allowShell, allowMcp }, SHELL_TOOL)
 }
 
 /** The Claude Code tool that runs shell commands. */
@@ -172,7 +168,13 @@ export class ClaudeRunner implements Runner {
         model: options.model,
         abortController: toController(options.signal),
         canUseTool: (toolName, input) =>
-          shouldAutoApprove(toolName, input, options.autoApprove === true, options.allowShell === true)
+          shouldAutoApprove(
+            toolName,
+            input,
+            options.autoApprove === true,
+            options.allowShell === true,
+            options.allowMcp === true,
+          )
             ? Promise.resolve({ behavior: 'allow' as const, updatedInput: input })
             : this.requestApproval(toolName, input),
         // Roster owns permissions, not the user's global Claude Code config,
