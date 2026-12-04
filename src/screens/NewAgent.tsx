@@ -107,8 +107,10 @@ export function NewAgent() {
         // Sent even when null: "no default" is an answer, and the agent.toml
         // writer omits the key rather than writing an empty one.
         defaultProjectId,
-        autoApprove,
-        allowShell,
+        // The switches are only shown for Claude, so only Claude may save them:
+        // a value saved for another runner would apply if the runner changed later.
+        autoApprove: newRunner === 'claude' && autoApprove,
+        allowShell: newRunner === 'claude' && allowShell,
         // Omitted means the default workspace, which the main process fills in.
         ...(cwd !== null ? { cwd } : {}),
       })
