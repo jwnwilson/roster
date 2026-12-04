@@ -65,7 +65,7 @@ describe('Pi normalizer', () => {
   test('reports a running session total after each assistant message', () => {
     const n = createPiNormalizer()
     n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(100, 10, 0.5, 50) } })
-    const [event] = n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(20, 5, 0.25) } })
+    const event = n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(20, 5, 0.25) } }).find((e) => e.kind === 'usage')
     expect(event).toEqual({
       kind: 'usage',
       inputTokens: 120,
@@ -82,7 +82,7 @@ describe('Pi normalizer', () => {
       { role: 'assistant', usage: usage(10, 1, 1) },
     ])
     const n = createPiNormalizer(prior)
-    const [event] = n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(10, 1, 1) } })
+    const event = n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(10, 1, 1) } }).find((e) => e.kind === 'usage')
     expect(event).toMatchObject({ kind: 'usage', inputTokens: 20, costUsd: 2 })
   })
 
@@ -246,3 +246,47 @@ describe('PiRunner approvals', () => {
     expect(events.at(-1)).toEqual({ kind: 'done', runnerSessionId: '' })
   })
 })
+
+describe('createPiNormalizer — window occupancy', () => {
+  test('reports each request as the window it filled, before the running total', () => {
+    const n = createPiNormalizer(undefined, { contextWindow: 1_000_000 })
+    const events = n.handle({
+      type: 'message_end',
+      message: { role: 'assistant', usage: { input: 18, output: 297, cacheRead: 77_000, cacheWrite: 1_000, cost: { total: 0.1 } } },
+    })
+
+    expect(events.map((e) => e.kind)).toEqual(['context', 'usage'])
+    expect(events[0]).toEqual({
+      kind: 'context',
+      context: { freshTokens: 18, cachedTokens: 78_000, outputTokens: 297, windowTokens: 1_000_000 },
+    })
+  })
+
+  test('a later request replaces the occupancy; the window is the model\'s, not the turn\'s', () => {
+    const n = createPiNormalizer(undefined, { contextWindow: 200_000 })
+    n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(500, 5, 0.1) } })
+    const events = n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(900, 9, 0.1, 4_000) } })
+
+    expect(events.find((e) => e.kind === 'context')).toEqual({
+      kind: 'context',
+      context: { freshTokens: 900, cachedTokens: 4_000, outputTokens: 9, windowTokens: 200_000 },
+    })
+  })
+
+  test('a message with no tokens reports no occupancy rather than an empty window', () => {
+    const n = createPiNormalizer(undefined, { contextWindow: 200_000 })
+    const events = n.handle({ type: 'message_end', message: { role: 'assistant', stopReason: 'error' } })
+
+    expect(events.some((e) => e.kind === 'context')).toBe(false)
+  })
+
+  test('without a registry window the figure says so, leaving the table to answer', () => {
+    const n = createPiNormalizer()
+    const events = n.handle({ type: 'message_end', message: { role: 'assistant', usage: usage(10, 1, 0) } })
+
+    expect(events.find((e) => e.kind === 'context')).toMatchObject({
+      context: { windowTokens: null },
+    })
+  })
+})
+

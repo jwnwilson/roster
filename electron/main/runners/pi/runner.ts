@@ -342,7 +342,9 @@ export class PiRunner implements Runner {
     })
 
     const queue = new EventQueue<RunnerEvent>()
-    const normalizer = createPiNormalizer(totalsFrom(session.messages))
+    const normalizer = createPiNormalizer(totalsFrom(session.messages), {
+      contextWindow: model.contextWindow,
+    })
     // Set when the provider rejects the credential, so the turn can offer a
     // fresh sign-in rather than fail the same way on every message after.
     let rejected = false

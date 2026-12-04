@@ -731,6 +731,28 @@ describe('AgentDetail — usage readout', () => {
     expect(screen.queryByText(/% free/)).not.toBeInTheDocument()
   })
 
+  test('uses the window the runner reported for a model the table does not know', async () => {
+    // Pi agents name their models Pi's way, and the runner knows the window
+    // better than Roster's table does.
+    withSessions([aSession({ id: 's1' })])
+    useRoster.setState({
+      agents: [anAgent({ id: 'debugging', model: 'anthropic/claude-opus-5-5' })],
+      usage: {
+        s1: {
+          sessionId: 's1',
+          inputTokens: 0,
+          outputTokens: 0,
+          totalTokens: 10_000,
+          costUsd: 0,
+          context: { freshTokens: 10_000, cachedTokens: 0, outputTokens: 0, windowTokens: 1_000_000 },
+        },
+      },
+    })
+    render(<AgentDetail />)
+
+    expect(await screen.findByText('99% free')).toBeInTheDocument()
+  })
+
   test('says the window is not reported before a turn has recorded one', async () => {
     // A figure drawn from nothing would read as a full wheel of free space.
     withSessions([aSession({ id: 's1' })])

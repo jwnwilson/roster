@@ -76,8 +76,26 @@ describe('UsageStore', () => {
       model: null,
       rateTableVersion: null,
       costUsd: 0.5,
-      context: { freshTokens: 8, cachedTokens: 80, outputTokens: 5 },
+      context: { freshTokens: 8, cachedTokens: 80, outputTokens: 5, windowTokens: null },
     })
+  })
+
+  test('keeps the window the runner reported with the occupancy', () => {
+    const s = sessions.create({ agentId: 'a', title: 'x', origin: 'you' })
+    store.record({
+      sessionId: s.id,
+      inputTokens: 10,
+      outputTokens: 5,
+      totalTokens: 15,
+      cachedInputTokens: 0,
+      costType: 'actual',
+      model: null,
+      rateTableVersion: null,
+      costUsd: 0,
+      context: { freshTokens: 8, cachedTokens: 0, outputTokens: 5, windowTokens: 1_000_000 },
+    })
+
+    expect(store.forSession(s.id)?.context?.windowTokens).toBe(1_000_000)
   })
 
   test('a turn with no window figure reads back as none, not zero', () => {

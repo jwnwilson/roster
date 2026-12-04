@@ -5,7 +5,7 @@ import { EXIT_PLAN_MODE } from '@shared/plans'
 import { sessionLabel } from '@shared/sessions'
 import { sessionNeedsAttention, statusColor } from '@shared/status'
 import { taskStatusColor } from '@shared/tasks'
-import { contextFraction, contextUsed, contextWindowFor, splitModel } from '@shared/models'
+import { contextUsed, contextWindowFor, splitModel, windowFraction } from '@shared/models'
 import { ContextRing } from '@/components/ContextRing'
 import { resolveWorkspace, type Workspace } from '@shared/workspace'
 import { AssistantChatPane } from '@/chat/AssistantChatPane'
@@ -685,10 +685,11 @@ function SessionCard() {
   // Occupancy is what the window held at the last request. The turn total
   // above adds every request together, so it would overstate the fill.
   const context = usage?.context ?? null
-  const windowTokens = contextWindowFor(model)
+  // The runner's own figure first: it knows its models, and the table does not.
+  const windowTokens = context?.windowTokens ?? contextWindowFor(model)
   // Asked here rather than trusted from a stored fraction, which cannot
   // distinguish "window unknown" from "window empty".
-  const fraction = context === null ? null : contextFraction(model, contextUsed(context))
+  const fraction = context === null ? null : windowFraction(windowTokens, contextUsed(context))
 
   return (
     <section className="flex flex-col gap-[9px]">
