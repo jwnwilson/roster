@@ -1356,12 +1356,18 @@ describe('AgentDetail — the configuration rail', () => {
     expect(within(rail).getByText('the agent’s default directory')).toBeInTheDocument()
   })
 
-  test('the project picker lives in Configuration, not the session panel', async () => {
+  test('the project picker sits in its own section below Configuration', async () => {
     withSessions([SESSION])
     useRoster.setState({ projects: [aProject({ id: 'p1', name: 'API reliability' })] })
     render(<AgentDetail />)
 
-    expect(await within(configuration()).findByLabelText('Session project')).toHaveValue('none')
+    const picker = await screen.findByLabelText('Session project')
+    expect(picker).toHaveValue('none')
+    // Not one of the text rows: a dropdown there reads as out of place.
+    expect(configuration()).not.toContainElement(picker)
+    const section = screen.getByText('Project').closest('section') as HTMLElement
+    expect(section).toContainElement(picker)
+    expect(configuration().compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   test('MCP server names wrap between whole names, never inside one', async () => {

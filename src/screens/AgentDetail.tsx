@@ -559,9 +559,6 @@ function ConfigRail({ agent }: { agent: Agent }) {
         {before.map((row) => (
           <RailRow key={row.key} row={row} />
         ))}
-        {/* Per session, so it sits between the model and the directory it
-            decides: changing it is what moves "Working in". */}
-        {activeId === undefined ? null : <SessionProject sessionId={activeId} />}
         <WorkingIn agent={agent} sessionId={activeId ?? null} />
         {after.map((row) => (
           <RailRow key={row.key} row={row} />
@@ -570,6 +567,11 @@ function ConfigRail({ agent }: { agent: Agent }) {
           <p className="m-0 text-base leading-[1.5] text-error">{agent.statusDetail}</p>
         ) : null}
       </section>
+
+      {/* Its own section rather than a row of Configuration: a dropdown reads
+          as out of place among the text rows above. Per session, so it is
+          absent when no session is open. */}
+      {activeId === undefined ? null : <SessionProject sessionId={activeId} />}
 
       <section className="flex flex-col gap-[9px]">
         <div className="flex items-center">
@@ -940,8 +942,8 @@ function SessionProject({ sessionId }: { sessionId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-[7px]">
-      <span className="text-base text-dim">Project</span>
+    <section className="flex flex-col gap-[9px]">
+      <SectionLabel>Project</SectionLabel>
       <Select
         ariaLabel="Session project"
         value={current?.projectId ?? NO_PROJECT}
@@ -954,6 +956,6 @@ function SessionProject({ sessionId }: { sessionId: string }) {
           })),
         ]}
       />
-    </div>
+    </section>
   )
 }
