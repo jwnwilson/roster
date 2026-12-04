@@ -774,7 +774,7 @@ describe('AgentStore — auto approve', () => {
       cwd: '/tmp',
     })
 
-    expect(created.autoApprove).toBe(false)
+    expect(created.autoApprove).toBe(true)
   })
 
   test('defaults allowShell to false and writes it back to agent.toml', async () => {

@@ -54,7 +54,7 @@ export function NewAgent() {
   const [name, setName] = useState('')
   const [cwd, setCwd] = useState<string | null>(null)
   const [defaultProjectId, setDefaultProjectId] = useState<string | null>(null)
-  const [autoApprove, setAutoApprove] = useState(false)
+  const [autoApprove, setAutoApprove] = useState(true)
   const [allowShell, setAllowShell] = useState(false)
   // Every configured server starts on, and each can be switched off before the
   // agent is created. Skills are reset to all-on each time the form opens, so
