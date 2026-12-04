@@ -6,10 +6,10 @@ import {
   useAuiState,
   useExternalStoreRuntime,
 } from '@assistant-ui/react'
-import type { HandoffMessage, Message, Question, SpawnMessage } from '@shared/types'
+import type { HandoffMessage, Message, Question, ScheduleMessage, SpawnMessage } from '@shared/types'
 import { toThreadMessage, type RosterHeader } from './convert'
 import { Composer, StreamingRow } from './Composer'
-import { HandoffBody, SpawnBody, TextBody, ToolBody, MessageHeader } from './messages'
+import { HandoffBody, ScheduleBody, SpawnBody, TextBody, ToolBody, MessageHeader } from './messages'
 import { QuestionCard } from './QuestionCard'
 import { PermissionsCard, type ShellRow } from '@/components/PermissionsCard'
 
@@ -205,6 +205,9 @@ function RosterMessage() {
               }
               if (part.name === 'handoff') {
                 return <HandoffBody message={part.data as HandoffMessage} />
+              }
+              if (part.name === 'schedule') {
+                return <ScheduleBody message={part.data as ScheduleMessage} />
               }
               return null
             default:

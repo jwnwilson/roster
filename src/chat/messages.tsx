@@ -1,4 +1,11 @@
-import type { HandoffLink, HandoffMessage, SessionRef, SpawnMessage } from '@shared/types'
+import type {
+  HandoffLink,
+  HandoffMessage,
+  ScheduleEvent,
+  ScheduleMessage,
+  SessionRef,
+  SpawnMessage,
+} from '@shared/types'
 import { statusColor } from '@shared/status'
 import { useRoster } from '@/state/store'
 import { Markdown } from '@/components/Markdown'
@@ -214,6 +221,29 @@ export function SpawnBody({ message }: { message: SpawnMessage }) {
     <div className="flex flex-col items-start gap-[8px] border-l-2 border-accent-line py-[2px] pl-[13px]">
       <Markdown>{message.text}</Markdown>
       {message.to ? <BackPill target={message.to} /> : null}
+    </div>
+  )
+}
+
+const SCHEDULE_LABEL: Record<ScheduleEvent, string> = {
+  scheduled: 'Scheduled',
+  sent: 'Sent',
+  skipped: 'Skipped',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+}
+
+/**
+ * One scheduled-message event. Set apart from the conversation by its rule
+ * and label, so it reads as the scheduler talking rather than the agent.
+ */
+export function ScheduleBody({ message }: { message: ScheduleMessage }) {
+  return (
+    <div className="flex flex-col items-start gap-[4px] border-l-2 border-accent-line py-[2px] pl-[13px]">
+      <span className="font-mono text-sm uppercase tracking-[0.04em] text-accent-light">
+        {SCHEDULE_LABEL[message.event]} · {message.scheduleId.slice(0, 8)}
+      </span>
+      <Markdown>{message.text}</Markdown>
     </div>
   )
 }

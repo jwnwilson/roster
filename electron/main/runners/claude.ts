@@ -10,6 +10,7 @@ import { ROSTER_TOOL_NAMES } from './handoffTool'
 import { TASK_TOOL_NAMES } from './taskTools'
 import { PLAN_TOOL_NAMES } from './planTools'
 import { MEMORY_TOOL_NAMES } from './memoryTools'
+import { SCHEDULE_TOOL_NAMES } from './scheduleTools'
 import type { ApprovalDecision, EnabledSkill, Runner, RunnerEvent, StartOptions } from './types'
 import { rosterHome } from '../store/paths'
 import { ROSTER_PLUGIN_NAME } from '../store/skillPlugin'
@@ -193,6 +194,7 @@ export class ClaudeRunner implements Runner {
           ...TASK_TOOL_NAMES,
           ...PLAN_TOOL_NAMES,
           ...MEMORY_TOOL_NAMES,
+          ...SCHEDULE_TOOL_NAMES,
         ],
         ...(options.systemPrompt !== ''
           ? { systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, append: options.systemPrompt } }

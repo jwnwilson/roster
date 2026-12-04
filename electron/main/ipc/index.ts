@@ -46,7 +46,8 @@ async function detectRunners(): Promise<Map<string, RunnerStatus>> {
   return new Map(detected)
 }
 import { SessionManager } from '../sessions/manager'
-import { SessionNudges } from '../sessions/nudges'
+import { Scheduler } from '../sessions/scheduler'
+import { ScheduleStore } from '../store/schedules'
 import { removeSession } from '../sessions/remove'
 import { sessionLabel } from '../../../shared/sessions'
 import { TaskMentions } from '../sessions/mentions'
@@ -96,8 +97,9 @@ let projectStore: ProjectStore | null = null
 let projectRepoStore: ProjectRepoStore | null = null
 let taskStore: TaskStore | null = null
 let manager: SessionManager | null = null
-let nudges: SessionNudges | null = null
+let scheduler: Scheduler | null = null
 let planStore: PlanStore | null = null
+let scheduleStore: ScheduleStore | null = null
 let planFlow: PlanFlow | null = null
 let mentions: TaskMentions | null = null
 let notionSettings: NotionSettingsStore | null = null
@@ -308,6 +310,7 @@ export async function initStores(): Promise<void> {
   seedBoardIfEmpty(projectStore, taskStore, agentStore.findAll())
 
   planStore = new PlanStore(db)
+  scheduleStore = new ScheduleStore(db)
 
   manager = new SessionManager(
     agentStore,
@@ -319,7 +322,15 @@ export async function initStores(): Promise<void> {
     planStore,
     projectNotesStore,
     notionMcp,
+    scheduleStore,
   )
+  scheduler = new Scheduler({
+    store: scheduleStore,
+    sessions: manager,
+    tasks: taskStore,
+    agents: agentStore,
+  })
+  scheduler.start()
   manager.testLocalDesktop = async (agentName) => {
     if (desktopConfirmationPending) throw new Error('A desktop test confirmation is already pending.')
     desktopConfirmationPending = true
@@ -340,12 +351,6 @@ export async function initStores(): Promise<void> {
   // One bridge, so a task an agent changes mid-turn reaches the board the
   // same way one the user dragged does.
   taskStore.subscribe((event) => broadcast(CHANNELS.tasksEvent, event))
-  nudges = new SessionNudges(sessionStore, manager, Date.now, undefined, {
-    tasks: taskStore,
-    agentExists: (agentId) => agentStore.findById(agentId) !== null,
-    onAttached: (link) => broadcast(CHANNELS.tasksEvent, { type: 'task-session', taskId: link.taskId, link }),
-  })
-  nudges.start()
   // The same bridge for plans: an agent revising one mid-turn has to reach an
   // open modal, and a second window has to see it too.
   planStore.subscribe((event) => broadcast(CHANNELS.plansEvent, event))
@@ -881,8 +886,8 @@ async function confirmDelete(
 }
 
 export function disposeStores(): void {
-  nudges?.dispose()
-  nudges = null
+  scheduler?.stop()
+  scheduler = null
   ptyManager.disposeAll()
   agentStore.dispose()
   skillStore.dispose()

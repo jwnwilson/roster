@@ -125,6 +125,34 @@ describe('toThreadMessage — Roster’s own kinds', () => {
   })
 })
 
+describe('toThreadMessage — a scheduled message', () => {
+  const SCHEDULED: Message = {
+    id: 'sc1',
+    sessionId: 's1',
+    kind: 'schedule',
+    createdAt: 1,
+    event: 'sent',
+    scheduleId: 'sch-abc',
+    text: 'Run 2, sent to the agent:\n\nCheck the PR.',
+  }
+
+  test('becomes a data part carrying the message, not a faked text bubble', () => {
+    const [part] = firstPart(toThreadMessage(SCHEDULED))
+
+    expect(part.type).toBe('data-schedule')
+    expect(part.data).toBe(SCHEDULED)
+    expect(toThreadMessage(SCHEDULED).role).toBe('assistant')
+  })
+
+  test('is headed by the scheduler, so it is not read as the agent or the person', () => {
+    expect(headerFor(SCHEDULED)).toMatchObject({ who: 'scheduler', isUser: false })
+  })
+
+  test('its data part is recovered as the message it came from', () => {
+    expect(messageFromDataPart({ type: 'data-schedule', data: SCHEDULED })).toBe(SCHEDULED)
+  })
+})
+
 describe('headerFor', () => {
   test('a user message is labelled as the user', () => {
     expect(headerFor({ ...TEXT, role: 'user', who: 'you' } as Message)).toEqual({

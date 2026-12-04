@@ -18,6 +18,7 @@ import {
   NOTION_SERVER,
   PLANS_SERVER,
   ROSTER_SERVER,
+  SCHEDULE_SERVER,
   TASKS_SERVER,
 } from '../../../shared/mcp'
 import { EXIT_PLAN_MODE, planFromToolInput } from '../../../shared/plans'
@@ -31,6 +32,11 @@ import type { TaskStore } from '../store/tasks'
 import type { ProjectStore } from '../store/projects'
 import type { PlanStore } from '../store/plans'
 import type { ProjectNotesStore } from '../store/projectNotes'
+import {
+  MAX_ACTIVE_SCHEDULES_PER_AGENT,
+  type ScheduleStore,
+  type ScheduleTarget,
+} from '../store/schedules'
 import { getRunner } from '../runners/registry'
 import type {
   ApprovalDecision,
@@ -52,7 +58,9 @@ import { createRosterMcpServer, type RosterTools } from '../runners/handoffTool'
 import { createTasksMcpServer, type TaskTools } from '../runners/taskTools'
 import { createPlansMcpServer, type PlanTools } from '../runners/planTools'
 import { createMemoryMcpServer, type MemoryTools } from '../runners/memoryTools'
+import { createScheduleMcpServer, type ScheduleTools } from '../runners/scheduleTools'
 import { describeActivity, THINKING } from './activity'
+import { cancelledNote, scheduledNote, type ScheduleNote } from './scheduleNotes'
 import { resolveSessionProject } from './defaultProject'
 import { resolveWorkspace, samePath, type Workspace } from './workspace'
 import { buildProjectBrief } from './projectBrief'
@@ -225,6 +233,12 @@ export class SessionManager {
     private readonly notes?: ProjectNotesStore,
     /** Shared hosted-Notion client, delivered to runners through a local proxy. */
     private readonly notion?: ProxiedMcpTools,
+    /**
+     * Scheduled messages. Optional like the rest: without it no agent is
+     * offered the schedule tools. With it, every agent has them — scheduling
+     * is not opt-in, the way handoff is not.
+     */
+    private readonly schedules?: ScheduleStore,
   ) {}
 
   subscribe(listener: (event: SessionEvent) => void): () => void {
@@ -1191,12 +1205,87 @@ export class SessionManager {
     const tasks = this.taskToolsFor(agent, session)
     const plans = this.planToolsFor(agent, session, planMode)
     const memory = this.memoryToolsFor(agent, session)
+    const schedule = this.scheduleToolsFor(agent, session)
 
     return {
       roster,
       ...(tasks ? { tasks } : {}),
       ...(plans ? { plans } : {}),
       ...(memory ? { memory } : {}),
+      ...(schedule ? { schedule } : {}),
+    }
+  }
+
+  /**
+   * Whether a session is mid-turn right now. The scheduler reads this to skip
+   * a repeat rather than queue it behind a turn that is still going.
+   */
+  isRunning(sessionId: string): boolean {
+    return this.active.has(sessionId)
+  }
+
+  /**
+   * Writes a scheduled-message row into a session's transcript, so what the
+   * schedule is doing is visible in the conversation it belongs to. A session
+   * that has gone has nowhere to show it, so that is a quiet no-op.
+   */
+  noteSchedule(sessionId: string, note: ScheduleNote): void {
+    if (!this.hasSession(sessionId)) return
+    this.record(sessionId, {
+      sessionId,
+      kind: 'schedule',
+      event: note.event,
+      scheduleId: note.scheduleId,
+      text: note.text,
+    })
+  }
+
+  /** Whether a session exists and has not been archived. */
+  hasSession(sessionId: string): boolean {
+    const session = this.sessions.findById(sessionId)
+    return session !== null && !session.archivedAt
+  }
+
+  /**
+   * The schedule tools for this agent, bound to the session it is running in.
+   *
+   * A this_session schedule is written against this session's id, so a later
+   * run lands in the conversation that asked for it. The per-agent cap is
+   * enforced here, where the count is known, rather than trusted to the agent.
+   */
+  private scheduleToolsFor(agent: Agent, session: Session): ScheduleTools | undefined {
+    const store = this.schedules
+    if (!store) return undefined
+
+    return {
+      create: (input) => {
+        if (store.countActiveByAgent(agent.id) >= MAX_ACTIVE_SCHEDULES_PER_AGENT) {
+          throw new Error(
+            `You already have ${MAX_ACTIVE_SCHEDULES_PER_AGENT} active schedules. Cancel one with cancel_schedule before adding another.`,
+          )
+        }
+        const target: ScheduleTarget = input.target
+        const schedule = store.create({
+          agentId: agent.id,
+          originSessionId: session.id,
+          target,
+          sessionId: target === 'this_session' ? session.id : null,
+          message: input.message,
+          intervalMinutes: input.intervalMinutes,
+          nextRunAt: input.startAt,
+        })
+        this.noteSchedule(session.id, scheduledNote(schedule))
+        return schedule
+      },
+      list: () => store.listActiveByAgent(agent.id),
+      cancel: (id) => {
+        const existing = store.findById(id)
+        const cancelled = store.cancel(id, agent.id)
+        if (cancelled && existing) {
+          this.noteSchedule(existing.originSessionId, cancelledNote(id))
+        }
+        return cancelled
+      },
     }
   }
 
@@ -1471,6 +1560,7 @@ async function inProcessServersFor(
   if (set.tasks) servers[TASKS_SERVER] = await createTasksMcpServer(set.tasks, currentAgentId)
   if (set.memory) servers[MEMORY_SERVER] = await createMemoryMcpServer(set.memory)
   if (set.plans) servers[PLANS_SERVER] = await createPlansMcpServer(set.plans)
+  if (set.schedule) servers[SCHEDULE_SERVER] = await createScheduleMcpServer(set.schedule)
 
   return servers
 }

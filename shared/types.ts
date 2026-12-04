@@ -174,7 +174,7 @@ export interface SessionRef {
   label: string
 }
 
-export type MessageKind = 'text' | 'tool' | 'spawn' | 'handoff'
+export type MessageKind = 'text' | 'tool' | 'spawn' | 'handoff' | 'schedule'
 
 export interface BaseMessage {
   id: string
@@ -238,7 +238,29 @@ export interface HandoffLink extends SessionRef {
   status: Status
 }
 
-export type Message = TextMessage | ToolMessage | SpawnMessage | HandoffMessage
+/**
+ * What happened to a scheduled message, as the session records it.
+ *
+ * `scheduled` when the agent asks for one, `sent` when its message is handed
+ * to the agent, `skipped` when a repeat found the session busy, `failed` when
+ * it cannot run, and `cancelled` when the agent stops it.
+ */
+export type ScheduleEvent = 'scheduled' | 'sent' | 'skipped' | 'failed' | 'cancelled'
+
+/**
+ * A scheduled message in the transcript, so what an agent is waiting on, and
+ * what the scheduler sent it, is in the conversation rather than in a timer
+ * nobody can see.
+ */
+export interface ScheduleMessage extends BaseMessage {
+  kind: 'schedule'
+  event: ScheduleEvent
+  scheduleId: string
+  /** Markdown: the detail for this event, e.g. the message that was sent. */
+  text: string
+}
+
+export type Message = TextMessage | ToolMessage | SpawnMessage | HandoffMessage | ScheduleMessage
 
 /* -------------------------------------------------------------------------
  * Approvals — raised by the runner, resolved by the user.

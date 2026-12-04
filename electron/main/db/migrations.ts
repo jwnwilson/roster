@@ -527,4 +527,53 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE usage ADD COLUMN context_cached  INTEGER;
   ALTER TABLE usage ADD COLUMN context_output  INTEGER;
   `,
+  // 23 — scheduled messages. An agent asks for a message to land later (or
+  // repeatedly); the scheduler fires due rows from the main process. Targets
+  // are this session, or every agent with work in progress or in review.
+  `
+  CREATE TABLE schedules (
+    id               TEXT PRIMARY KEY,
+    agent_id         TEXT NOT NULL,
+    target           TEXT NOT NULL
+      CHECK (target IN ('this_session', 'agents_with_active_tasks')),
+    session_id       TEXT,
+    message          TEXT NOT NULL,
+    interval_minutes INTEGER,
+    next_run_at      INTEGER NOT NULL,
+    last_run_at      INTEGER,
+    run_count        INTEGER NOT NULL DEFAULT 0,
+    status           TEXT NOT NULL
+      CHECK (status IN ('active', 'done', 'cancelled', 'failed')),
+    last_error       TEXT,
+    check_sessions   TEXT NOT NULL DEFAULT '{}',
+    created_at       INTEGER NOT NULL
+  );
+  CREATE INDEX ix_schedules_due ON schedules (status, next_run_at);
+  CREATE INDEX ix_schedules_agent ON schedules (agent_id, status);
+  `,
+  // 24 — a schedule remembers the session that asked for it, so a cancel can
+  // be written into that transcript.
+  `
+  ALTER TABLE schedules ADD COLUMN origin_session_id TEXT;
+  `,
+  // 25 — the messages table is rebuilt because its kind column only admitted
+  // four kinds, and SQLite cannot widen a CHECK in place.
+  `
+  CREATE TABLE messages_next (
+    id         TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL
+      CHECK (kind IN ('text', 'tool', 'spawn', 'handoff', 'schedule')),
+    payload    TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  INSERT INTO messages_next (id, session_id, kind, payload, created_at)
+    SELECT id, session_id, kind, payload, created_at FROM messages ORDER BY rowid;
+
+  DROP TABLE messages;
+  ALTER TABLE messages_next RENAME TO messages;
+
+  CREATE INDEX ix_messages_session ON messages (session_id, created_at);
+  `,
 ]
