@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { Agent, Approval, Session } from '@shared/types'
 import { EXIT_PLAN_MODE } from '@shared/plans'
-import { sessionLabel } from '@shared/sessions'
+import { isSessionNamed, sessionLabel } from '@shared/sessions'
 import { sessionNeedsAttention, statusColor } from '@shared/status'
 import { taskStatusColor } from '@shared/tasks'
 import { contextUsed, contextWindowFor, splitModel, windowFraction } from '@shared/models'
@@ -10,7 +10,7 @@ import { ContextRing } from '@/components/ContextRing'
 import { resolveWorkspace, type Workspace } from '@shared/workspace'
 import { AssistantChatPane } from '@/chat/AssistantChatPane'
 import { EditAgentModal } from './EditAgentModal'
-import { SessionName } from './SessionName'
+import { SessionNameInput } from './SessionName'
 import { SessionWorkflowLink } from './SessionWorkflowLink'
 import { PlanModal } from './PlanModal'
 import { messageFor } from '@/lib/errors'
@@ -356,6 +356,16 @@ interface SessionTabProps {
  */
 function SessionTab({ session, active, onSelect, onArchive, running }: SessionTabProps) {
   const needsAttention = sessionNeedsAttention(session.status)
+  const naming = useRoster((s) => s.namingSessionId === session.id)
+  const setNamingSession = useRoster((s) => s.setNamingSession)
+  const named = isSessionNamed(session)
+
+  // The first click selects a tab; a second click on the open one is what
+  // names it. That keeps selecting a tab from ever opening a text box.
+  function onLabelClick(): void {
+    if (active) setNamingSession(session.id, true)
+    else onSelect()
+  }
 
   return (
     <div
@@ -369,39 +379,46 @@ function SessionTab({ session, active, onSelect, onArchive, running }: SessionTa
             : 'border-transparent bg-transparent text-muted-2'
       }`}
     >
-      <button
-        type="button"
-        aria-current={active ? 'true' : undefined}
-        onClick={onSelect}
-        className="flex cursor-pointer items-center gap-[8px] border-0 bg-transparent px-[11px] py-[5px] font-ui text-inherit"
-        data-hoverable
-      >
-        <span
-          aria-hidden
-          className="text-sm"
-          style={{
-            color: session.origin === 'agent' ? 'var(--color-accent-light)' : 'var(--color-faint)',
-          }}
+      {naming ? (
+        <SessionNameInput key={session.id} session={session} />
+      ) : (
+        <button
+          type="button"
+          aria-current={active ? 'true' : undefined}
+          onClick={onLabelClick}
+          title={active ? (named ? 'Click to rename' : 'Click to name this session') : undefined}
+          className="flex cursor-pointer items-center gap-[8px] border-0 bg-transparent px-[11px] py-[5px] font-ui text-inherit"
+          data-hoverable
         >
-          {session.origin === 'agent' ? '↳' : '•'}
-        </span>
-        <span className="text-md font-medium">{sessionLabel(session)}</span>
-        <span className="text-xs text-faint">{session.from ?? 'you'}</span>
-        {needsAttention ? <span className="text-xs font-medium text-amber">needs you</span> : null}
-        <StatusDot status={session.status} />
-      </button>
+          <span
+            aria-hidden
+            className="text-sm"
+            style={{
+              color: session.origin === 'agent' ? 'var(--color-accent-light)' : 'var(--color-faint)',
+            }}
+          >
+            {session.origin === 'agent' ? '↳' : '•'}
+          </span>
+          <span className="text-md font-medium">{sessionLabel(session)}</span>
+          <span className="text-xs text-faint">{session.from ?? 'you'}</span>
+          {needsAttention ? <span className="text-xs font-medium text-amber">needs you</span> : null}
+          <StatusDot status={session.status} />
+        </button>
+      )}
 
-      <button
-        type="button"
-        aria-label={`Archive session ${sessionLabel(session)}`}
-        title={running ? 'Stop it first' : 'Archive session'}
-        disabled={running}
-        onClick={onArchive}
-        className="cursor-pointer rounded-full border-0 bg-transparent px-[5px] py-0 font-ui text-md leading-none text-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-ink-3 disabled:cursor-not-allowed disabled:opacity-40"
-        data-hoverable
-      >
-        ×
-      </button>
+      {naming ? null : (
+        <button
+          type="button"
+          aria-label={`Archive session ${sessionLabel(session)}`}
+          title={running ? 'Stop it first' : 'Archive session'}
+          disabled={running}
+          onClick={onArchive}
+          className="cursor-pointer rounded-full border-0 bg-transparent px-[5px] py-0 font-ui text-md leading-none text-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-ink-3 disabled:cursor-not-allowed disabled:opacity-40"
+          data-hoverable
+        >
+          ×
+        </button>
+      )}
     </div>
   )
 }
@@ -508,21 +525,21 @@ function EmptyPane({ onNew }: { onNew: () => void }) {
 function ConfigRail({ agent }: { agent: Agent }) {
   const go = useRoster((s) => s.go)
   const openEdit = useRoster((s) => s.openEdit)
+  const activeId = useRoster((s) => s.sess[agent.id])
 
   // Pi names a model `provider/id`. The provider gets its own row above the
   // model so the rail reads runner → provider → model, and the id is shown
   // bare. Bare ids (Claude, Codex) have no provider and no row.
   const { provider, model } = splitModel(agent.model)
-  const rows: { key: string; value: string }[] = [
+  const before: RailRowSpec[] = [
     { key: 'Runner', value: agent.runner },
     ...(provider === null ? [] : [{ key: 'Provider', value: provider }]),
     { key: 'Model', value: model },
-    // "Default", because a session filed under a project with repositories
-    // runs in that project's primary instead. The session's own `Working in`
-    // row below is the one that says where a turn actually goes.
-    { key: 'Default dir', value: agent.cwdLabel },
+  ]
+  const after: RailRowSpec[] = [
     { key: 'Config', value: 'agent.toml' },
-    { key: 'MCP', value: agent.mcpServers.join(', ') || 'none' },
+    // Whole names, so a server is never cut in half across two lines.
+    { key: 'MCP', value: agent.mcpServers.join(', '), items: agent.mcpServers },
   ]
 
   return (
@@ -539,12 +556,15 @@ function ConfigRail({ agent }: { agent: Agent }) {
             Edit
           </button>
         </div>
-        {rows.map((row) => (
-          <div key={row.key} className="flex items-baseline gap-[10px]">
-            <span className="w-[74px] flex-none text-base text-dim">{row.key}</span>
-            {/* Wraps rather than truncates: the rail is narrow, and a cut-off model id is unreadable. */}
-            <span className="min-w-0 flex-1 break-all font-mono text-md text-ink-2">{row.value}</span>
-          </div>
+        {before.map((row) => (
+          <RailRow key={row.key} row={row} />
+        ))}
+        {/* Per session, so it sits between the model and the directory it
+            decides: changing it is what moves "Working in". */}
+        {activeId === undefined ? null : <SessionProject sessionId={activeId} />}
+        <WorkingIn agent={agent} sessionId={activeId ?? null} />
+        {after.map((row) => (
+          <RailRow key={row.key} row={row} />
         ))}
         {agent.status === 'error' ? (
           <p className="m-0 text-base leading-[1.5] text-error">{agent.statusDetail}</p>
@@ -583,6 +603,43 @@ function ConfigRail({ agent }: { agent: Agent }) {
       <SessionWorkflowLink />
       <SessionCard />
     </aside>
+  )
+}
+
+interface RailRowSpec {
+  key: string
+  value: string
+  /**
+   * A list shown as whole names, wrapping between them. Given instead of
+   * `value` for a row such as MCP servers.
+   */
+  items?: readonly string[]
+}
+
+function RailRow({ row }: { row: RailRowSpec }) {
+  return (
+    <div className="flex items-baseline gap-[10px]">
+      <span className="w-[74px] flex-none text-base text-dim">{row.key}</span>
+      {row.items === undefined ? (
+        // Model ids and paths have no spaces to wrap on, so they break anywhere
+        // rather than overflow the narrow rail.
+        <span className="min-w-0 flex-1 break-all font-mono text-md text-ink-2">{row.value}</span>
+      ) : (
+        <span className="min-w-0 flex-1 font-mono text-md text-ink-2">
+          {row.items.length === 0
+            ? 'none'
+            : row.items.map((item, index) => (
+                <Fragment key={item}>
+                  {index === 0 ? null : ', '}
+                  {/* Each name is one unit: the line breaks between names, never
+                      inside one. A name wider than the rail is the only one
+                      allowed to break, and only because it cannot fit at all. */}
+                  <span className="inline-block max-w-full [overflow-wrap:anywhere]">{item}</span>
+                </Fragment>
+              ))}
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -657,12 +714,6 @@ function SessionTasks() {
 function SessionCard() {
   const agentId = useRoster((s) => s.agentId)
   const activeId = useRoster((s) => (agentId ? s.sess[agentId] : undefined))
-  const session = useRoster(
-    (s) =>
-      (agentId ? (s.sessions[agentId] ?? NO_SESSIONS) : NO_SESSIONS).find(
-        (candidate) => candidate.id === activeId,
-      ) ?? null,
-  )
   const usage = useRoster((s) => (activeId ? s.usage[activeId] : undefined))
   const model = useRoster((s) => s.agents.find((a) => a.id === agentId)?.model ?? '')
 
@@ -694,9 +745,6 @@ function SessionCard() {
   return (
     <section className="flex flex-col gap-[9px]">
       <SectionLabel>Session</SectionLabel>
-      {/* Above the totals, and keyed by session: what it is called reads
-          before what it has cost, and switching tabs starts a clean draft. */}
-      {session === null ? null : <SessionName key={session.id} session={session} />}
       <div className="flex flex-col gap-[7px] rounded-field border border-line bg-card p-[11px]">
         <div className="flex items-baseline">
           <span className="text-base text-dim">Tokens</span>
@@ -738,8 +786,6 @@ function SessionCard() {
         </div>
       </div>
 
-      <SessionProject sessionId={activeId} />
-      <SessionWorkspace sessionId={activeId} />
     </section>
   )
 }
@@ -800,16 +846,27 @@ function SessionTerminal({ agent, session }: { agent: Agent; session: Session })
   )
 }
 
-function SessionWorkspace({ sessionId }: { sessionId: string }) {
-  const agentId = useRoster((s) => s.agentId)
-  const agent = useRoster((s) => s.agents.find((a) => a.id === agentId) ?? null)
+/**
+ * Where turns run. Shown in Configuration in place of the agent's default
+ * directory; with no session open, the default is all there is to show.
+ */
+function WorkingIn({ agent, sessionId }: { agent: Agent; sessionId: string | null }) {
   const session = useRoster((s) =>
-    (agentId ? (s.sessions[agentId] ?? NO_SESSIONS) : NO_SESSIONS).find(
-      (candidate) => candidate.id === sessionId,
-    ),
+    sessionId === null
+      ? null
+      : ((s.sessions[agent.id] ?? NO_SESSIONS).find((candidate) => candidate.id === sessionId) ??
+        null),
   )
 
-  if (!agent || !session) return null
+  if (session === null) {
+    return (
+      <div className="flex flex-col gap-[5px]">
+        <span className="text-base text-dim">Working in</span>
+        <span className="font-mono text-md break-all text-ink-2">{agent.cwdLabel}</span>
+        <span className="text-xs text-faint-2">the agent’s default directory</span>
+      </div>
+    )
+  }
   return <WorkspaceRow agent={agent} session={session} />
 }
 
@@ -820,7 +877,7 @@ function WorkspaceRow({ agent, session }: { agent: Agent; session: Session }) {
   return (
     <div className="flex flex-col gap-[5px]">
       <span className="text-base text-dim">Working in</span>
-      <span className="truncate font-mono text-md text-ink-2" title={workspace.root}>
+      <span className="font-mono text-md break-all text-ink-2" title={workspace.root}>
         {workspace.rootLabel}
       </span>
 
