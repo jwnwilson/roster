@@ -1,3 +1,4 @@
+import type { ContextUsage } from '../../../../shared/types'
 import type { RunnerEvent } from '../types'
 import { embeddedImageUrl } from '../../../../shared/images'
 
@@ -36,6 +37,28 @@ export const EMPTY_TOTALS: UsageTotals = {
   costUsd: 0,
 }
 
+/**
+ * What one request put in the window. Pi reports the cache as separate
+ * counts, so cache reads and writes both count as cached, and fresh input is
+ * what was not served from it. Null when the message carried no tokens.
+ */
+export function contextFrom(
+  usage: PiUsage | undefined,
+  windowTokens: number | undefined,
+): ContextUsage | null {
+  if (!usage) return null
+  const fresh = usage.input ?? 0
+  const cached = (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0)
+  const output = usage.output ?? 0
+  if (fresh + cached + output === 0) return null
+  return {
+    freshTokens: fresh,
+    cachedTokens: cached,
+    outputTokens: output,
+    windowTokens: windowTokens ?? null,
+  }
+}
+
 /** Adds one assistant message's usage to a running total, without mutating it. */
 export function addUsage(totals: UsageTotals, usage: PiUsage | undefined): UsageTotals {
   if (!usage) return totals
@@ -72,7 +95,15 @@ export interface PiNormalizer {
  */
 const SELF_RECORDING_TOOLS = new Set(['propose_plan'])
 
-export function createPiNormalizer(initial: UsageTotals = EMPTY_TOTALS): PiNormalizer {
+export interface PiNormalizerOptions {
+  /** The model's window, as Pi's registry states it. */
+  contextWindow?: number
+}
+
+export function createPiNormalizer(
+  initial: UsageTotals = EMPTY_TOTALS,
+  options: PiNormalizerOptions = {},
+): PiNormalizer {
   let totals = initial
   const silenced = new Set<string>()
 
@@ -122,7 +153,14 @@ export function createPiNormalizer(initial: UsageTotals = EMPTY_TOTALS): PiNorma
           if (!isRecord(message) || message['role'] !== 'assistant') return []
 
           const out: RunnerEvent[] = []
-          totals = addUsage(totals, message['usage'] as PiUsage | undefined)
+          const usage = message['usage'] as PiUsage | undefined
+          totals = addUsage(totals, usage)
+          // Each assistant message is one request, so its usage is the
+          // window's occupancy at that request. A message with no usage (an
+          // errored one, say) says nothing about the window, so it is skipped
+          // rather than reported as an empty window.
+          const context = contextFrom(usage, options.contextWindow)
+          if (context !== null) out.push({ kind: 'context', context })
           out.push({ kind: 'usage', ...totals })
 
           // A provider failure ends the message rather than throwing, so it

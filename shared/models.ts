@@ -42,8 +42,12 @@ export function contextUsed(context: ContextUsage): number {
  * tokens Roster's table does not.
  */
 export function contextFraction(model: string, tokens: number): number | null {
-  const window = contextWindowFor(model)
-  if (window === null || window <= 0) return null
+  return windowFraction(contextWindowFor(model), tokens)
+}
+
+/** The same fraction against a window the caller already has, or null without one. */
+export function windowFraction(window: number | null | undefined, tokens: number): number | null {
+  if (window === null || window === undefined || window <= 0) return null
 
   return Math.min(1, Math.max(0, tokens) / window)
 }

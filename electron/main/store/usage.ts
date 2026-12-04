@@ -15,6 +15,7 @@ interface UsageRow {
   context_fresh: number | null
   context_cached: number | null
   context_output: number | null
+  context_window: number | null
 }
 
 
@@ -39,9 +40,10 @@ export class UsageStore {
       .prepare(
         `INSERT INTO usage
            (session_id, input_tokens, output_tokens, total_tokens, cached_input_tokens, cost_usd, cost_type, model, rate_table_version,
-            context_fresh, context_cached, context_output)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            context_fresh, context_cached, context_output, context_window)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (session_id) DO UPDATE SET
+           context_window = excluded.context_window,
            context_fresh = excluded.context_fresh,
            context_cached = excluded.context_cached,
            context_output = excluded.context_output,
@@ -67,6 +69,7 @@ export class UsageStore {
         usage.context?.freshTokens ?? null,
         usage.context?.cachedTokens ?? null,
         usage.context?.outputTokens ?? null,
+        usage.context?.windowTokens ?? null,
       )
   }
 
@@ -182,6 +185,7 @@ function toContext(row: UsageRow): ContextUsage | null {
     freshTokens: row.context_fresh,
     cachedTokens: row.context_cached,
     outputTokens: row.context_output,
+    windowTokens: row.context_window,
   }
 }
 

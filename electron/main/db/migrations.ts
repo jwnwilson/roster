@@ -576,4 +576,10 @@ export const MIGRATIONS: readonly string[] = [
 
   CREATE INDEX ix_messages_session ON messages (session_id, created_at);
   `,
+  // 21 (Pi runner) — the window a runner reports for its own model, stored
+  // alongside the occupancy. Claude and Codex do not report one, so the rail
+  // falls back to the table in shared/models for those rows.
+  `
+  ALTER TABLE usage ADD COLUMN context_window INTEGER;
+  `,
 ]

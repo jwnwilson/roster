@@ -319,6 +319,11 @@ export interface ContextUsage {
   cachedTokens: number
   /** Tokens the last reply generated, which the next request will resend. */
   outputTokens: number
+  /**
+   * The window the runner says the model has, when it says. Preferred over
+   * the table in shared/models, which knows only the models Roster ships with.
+   */
+  windowTokens?: number | null
 }
 
 export interface Usage {

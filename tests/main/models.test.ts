@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { contextFraction, contextLabel, contextWindowFor, splitModel } from '@shared/models'
+import { contextFraction, contextLabel, contextWindowFor, splitModel, windowFraction } from '@shared/models'
 
 describe('contextWindowFor', () => {
   test('knows the models Roster ships with', () => {
@@ -83,5 +83,17 @@ describe('splitModel', () => {
 
   test('reports no provider for a bare id', () => {
     expect(splitModel('claude-opus-5')).toEqual({ provider: null, model: 'claude-opus-5' })
+  })
+})
+
+describe('windowFraction', () => {
+  test('measures against a window the runner supplied', () => {
+    expect(windowFraction(1_000_000, 250_000)).toBe(0.25)
+  })
+
+  test('null without a window, whatever the tokens', () => {
+    expect(windowFraction(null, 10)).toBeNull()
+    expect(windowFraction(undefined, 10)).toBeNull()
+    expect(windowFraction(0, 10)).toBeNull()
   })
 })
