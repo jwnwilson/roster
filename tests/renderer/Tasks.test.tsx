@@ -207,7 +207,7 @@ describe('Tasks — opening things', () => {
     const user = userEvent.setup()
     render(<Tasks />)
 
-    await user.click(screen.getByRole('button', { name: 'Projects' }))
+    await user.click(screen.getByRole('button', { name: 'Manage projects' }))
 
     expect(useRoster.getState().projectsOpen).toBe(true)
   })
@@ -338,9 +338,9 @@ describe('Tasks — archived work', () => {
     expect(screen.queryByRole('region', { name: 'Archived' })).toBeNull()
   })
 
-  test('the screen is titled Manage projects', () => {
+  test('the screen is titled Projects', () => {
     render(<Tasks />)
 
-    expect(screen.getByRole('heading', { name: 'Manage projects' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument()
   })
 })
