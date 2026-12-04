@@ -269,30 +269,6 @@ export class SessionStore {
   }
 
   /**
-   * Sessions whose assigned active task needs a periodic check-in.
-   *
-   * This is deliberately a join rather than a caller-side filter: candidate
-   * selection and cooldown are one durable query, so a restart cannot turn a
-   * stale in-memory list into duplicate paid turns.
-   */
-  livenessCandidates(cooldownBefore: number): Session[] {
-    const rows = this.db
-      .prepare<[number], SessionRow>(
-        `SELECT s.*
-           FROM sessions s
-           JOIN tasks t ON t.id = s.task_id
-          WHERE t.status IN ('in_progress', 'in_review')
-            AND t.assignee_id = s.agent_id
-            AND s.archived_at IS NULL
-            AND (s.last_nudged_at IS NULL OR s.last_nudged_at <= ?)`,
-      )
-      .all(cooldownBefore)
-
-    return rows.map(toSession)
-  }
-
-  /** Mark before starting a check-in, so two ticks cannot enqueue it twice. */
-  /**
    * Records where this session's turns run, the first time one starts.
    *
    * Write-once by the `IS NULL` guard rather than by the caller remembering:
@@ -305,10 +281,6 @@ export class SessionStore {
     this.db
       .prepare('UPDATE sessions SET workspace_root = ? WHERE id = ? AND workspace_root IS NULL')
       .run(root, id)
-  }
-
-  markNudged(id: string, at: number): void {
-    this.db.prepare('UPDATE sessions SET last_nudged_at = ? WHERE id = ?').run(at, id)
   }
 
   /** No runner survives an app restart, so a persisted running state is stale. */
@@ -480,6 +452,13 @@ export function toLine(row: { kind: Message['kind']; payload: string }): Transcr
         text: labels.length === 0 ? 'opened a session' : `opened ${labels.join(', ')}`,
       }
     }
+
+    case 'schedule':
+      return {
+        who: 'schedule',
+        role: 'agent',
+        text: `${String(payload['event'] ?? 'scheduled')}: ${firstLine(String(payload['text'] ?? ''))}`,
+      }
   }
 }
 

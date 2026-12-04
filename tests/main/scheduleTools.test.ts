@@ -33,6 +33,7 @@ function schedule(overrides: Partial<Schedule> = {}): Schedule {
   return {
     id: 'sch-1',
     agentId: 'agent-a',
+    originSessionId: 's-1',
     target: 'this_session',
     sessionId: 's-1',
     message: 'check',

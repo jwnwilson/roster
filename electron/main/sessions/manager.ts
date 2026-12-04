@@ -60,6 +60,7 @@ import { createPlansMcpServer, type PlanTools } from '../runners/planTools'
 import { createMemoryMcpServer, type MemoryTools } from '../runners/memoryTools'
 import { createScheduleMcpServer, type ScheduleTools } from '../runners/scheduleTools'
 import { describeActivity, THINKING } from './activity'
+import { cancelledNote, scheduledNote, type ScheduleNote } from './scheduleNotes'
 import { resolveSessionProject } from './defaultProject'
 import { resolveWorkspace, samePath, type Workspace } from './workspace'
 import { buildProjectBrief } from './projectBrief'
@@ -1223,6 +1224,22 @@ export class SessionManager {
     return this.active.has(sessionId)
   }
 
+  /**
+   * Writes a scheduled-message row into a session's transcript, so what the
+   * schedule is doing is visible in the conversation it belongs to. A session
+   * that has gone has nowhere to show it, so that is a quiet no-op.
+   */
+  noteSchedule(sessionId: string, note: ScheduleNote): void {
+    if (!this.hasSession(sessionId)) return
+    this.record(sessionId, {
+      sessionId,
+      kind: 'schedule',
+      event: note.event,
+      scheduleId: note.scheduleId,
+      text: note.text,
+    })
+  }
+
   /** Whether a session exists and has not been archived. */
   hasSession(sessionId: string): boolean {
     const session = this.sessions.findById(sessionId)
@@ -1248,17 +1265,27 @@ export class SessionManager {
           )
         }
         const target: ScheduleTarget = input.target
-        return store.create({
+        const schedule = store.create({
           agentId: agent.id,
+          originSessionId: session.id,
           target,
           sessionId: target === 'this_session' ? session.id : null,
           message: input.message,
           intervalMinutes: input.intervalMinutes,
           nextRunAt: input.startAt,
         })
+        this.noteSchedule(session.id, scheduledNote(schedule))
+        return schedule
       },
       list: () => store.listActiveByAgent(agent.id),
-      cancel: (id) => store.cancel(id, agent.id),
+      cancel: (id) => {
+        const existing = store.findById(id)
+        const cancelled = store.cancel(id, agent.id)
+        if (cancelled && existing) {
+          this.noteSchedule(existing.originSessionId, cancelledNote(id))
+        }
+        return cancelled
+      },
     }
   }
 

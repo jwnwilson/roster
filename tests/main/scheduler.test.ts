@@ -31,7 +31,8 @@ function harness(opts: { tasks?: Task[]; agents?: string[]; busy?: string[]; cre
   const busy = new Set(opts.busy ?? [])
   const failCreate = opts.createFails === true
   const existing = new Set<string>()
-  const prompts: { sessionId: string; prompt: string; author?: string }[] = []
+  const prompts: { sessionId: string; prompt: string; author?: string; recordPrompt?: boolean }[] = []
+  const notes: { sessionId: string; event: string; text: string }[] = []
   const created: { agentId: string; id: string }[] = []
   let seq = 0
 
@@ -49,7 +50,15 @@ function harness(opts: { tasks?: Task[]; agents?: string[]; busy?: string[]; cre
         return { id }
       },
       enqueue: (sessionId, prompt, options) => {
-        prompts.push({ sessionId, prompt, ...(options?.author ? { author: options.author } : {}) })
+        prompts.push({
+          sessionId,
+          prompt,
+          ...(options?.author ? { author: options.author } : {}),
+          ...(options?.recordPrompt !== undefined ? { recordPrompt: options.recordPrompt } : {}),
+        })
+      },
+      noteSchedule: (sessionId, note) => {
+        notes.push({ sessionId, event: note.event, text: note.text })
       },
       hasSession: (id) => existing.has(id) || id.startsWith('s-'),
       isRunning: (id) => busy.has(id),
@@ -60,6 +69,7 @@ function harness(opts: { tasks?: Task[]; agents?: string[]; busy?: string[]; cre
     store,
     scheduler,
     prompts,
+    notes,
     created,
     existing,
     busy,
@@ -71,6 +81,7 @@ function harness(opts: { tasks?: Task[]; agents?: string[]; busy?: string[]; cre
 function at(target: ScheduleTarget, overrides: Partial<Parameters<ScheduleStore['create']>[0]> = {}) {
   return {
     agentId: 'agent-a',
+    originSessionId: 'origin-1',
     target,
     sessionId: target === 'this_session' ? 's-1' : null,
     message: 'check the PR',
@@ -87,7 +98,10 @@ describe('this-session schedules', () => {
 
     expect(h.scheduler.tick()).toBe(1)
 
-    expect(h.prompts).toEqual([{ sessionId: 's-1', prompt: 'check the PR', author: SCHEDULER_AUTHOR }])
+    expect(h.prompts).toEqual([
+      { sessionId: 's-1', prompt: 'check the PR', author: SCHEDULER_AUTHOR, recordPrompt: false },
+    ])
+    expect(h.notes.map((n) => n.event)).toEqual(['sent'])
     expect(h.store.findById(s.id)?.status).toBe('done')
     expect(h.scheduler.tick()).toBe(0)
     h.close()

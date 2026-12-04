@@ -18,6 +18,8 @@ export interface Schedule {
   /** The agent that created it. Only that agent may list or cancel it. */
   agentId: string
   target: ScheduleTarget
+  /** The session that asked for it. Where its transcript notes go. */
+  originSessionId: string
   /** The session a `this_session` schedule writes into; null otherwise. */
   sessionId: string | null
   message: string
@@ -39,6 +41,7 @@ export interface Schedule {
 
 export interface NewSchedule {
   agentId: string
+  originSessionId: string
   target: ScheduleTarget
   sessionId: string | null
   message: string
@@ -67,6 +70,7 @@ export const MAX_ACTIVE_SCHEDULES_PER_AGENT = 20
 interface ScheduleRow {
   id: string
   agent_id: string
+  origin_session_id: string
   target: ScheduleTarget
   session_id: string | null
   message: string
@@ -92,13 +96,14 @@ export class ScheduleStore {
     this.db
       .prepare(
         `INSERT INTO schedules
-           (id, agent_id, target, session_id, message, interval_minutes,
-            next_run_at, status, check_sessions, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'active', '{}', ?)`,
+           (id, agent_id, origin_session_id, target, session_id, message,
+            interval_minutes, next_run_at, status, check_sessions, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', '{}', ?)`,
       )
       .run(
         id,
         input.agentId,
+        input.originSessionId,
         input.target,
         input.sessionId,
         input.message,
@@ -181,6 +186,7 @@ function toSchedule(row: ScheduleRow): Schedule {
   return {
     id: row.id,
     agentId: row.agent_id,
+    originSessionId: row.origin_session_id,
     target: row.target,
     sessionId: row.session_id,
     message: row.message,

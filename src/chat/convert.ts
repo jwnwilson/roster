@@ -21,6 +21,8 @@ export function headerFor(message: Message): RosterHeader {
       return { who: `session opened by ${message.from}`, time: message.createdAt, isUser: false }
     case 'handoff':
       return { who: 'opened sessions', time: message.createdAt, isUser: false }
+    case 'schedule':
+      return { who: 'scheduler', time: message.createdAt, isUser: false }
   }
 }
 
@@ -93,12 +95,23 @@ export function toThreadMessage(message: Message): ThreadMessageLike {
         content: [{ type: 'data-handoff', data: message }],
         metadata: { custom: { header: headerFor(message) } },
       }
+
+    case 'schedule':
+      return {
+        id: message.id,
+        role: 'assistant',
+        createdAt: new Date(message.createdAt),
+        content: [{ type: 'data-schedule', data: message }],
+        metadata: { custom: { header: headerFor(message) } },
+      }
   }
 }
 
 /** Narrows a `data-*` part back to the Roster message it carries. */
 export function messageFromDataPart(part: { type: string; data?: unknown }): Message | null {
-  if (part.type !== 'data-spawn' && part.type !== 'data-handoff') return null
+  if (part.type !== 'data-spawn' && part.type !== 'data-handoff' && part.type !== 'data-schedule') {
+    return null
+  }
   return (part.data as Message | undefined) ?? null
 }
 

@@ -18,6 +18,7 @@ function store(now = 1_000_000): ScheduleStore {
 
 const BASE = {
   agentId: 'agent-a',
+  originSessionId: 'session-1',
   target: 'this_session' as const,
   sessionId: 'session-1',
   message: 'check the PR',
@@ -31,6 +32,7 @@ describe('ScheduleStore', () => {
 
     expect(created).toMatchObject({
       agentId: 'agent-a',
+      originSessionId: 'session-1',
       target: 'this_session',
       sessionId: 'session-1',
       status: 'active',

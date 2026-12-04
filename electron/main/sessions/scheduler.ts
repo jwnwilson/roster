@@ -1,5 +1,6 @@
 import type { Agent, Task } from '../../../shared/types'
 import type { Schedule, ScheduleStatus, ScheduleStore } from '../store/schedules'
+import { failedNote, sentNote, skippedNote, type ScheduleNote } from './scheduleNotes'
 
 /** How often the scheduler looks for due work. Fine enough for a five-minute floor. */
 export const TICK_MS = 15_000
@@ -13,7 +14,12 @@ export const CHECK_SESSION_TITLE = 'Scheduled check'
 /** The parts of the session manager the scheduler drives. */
 export interface SchedulerSessions {
   create(agentId: string, title?: string): { id: string }
-  enqueue(sessionId: string, prompt: string, options?: { author?: string }): void
+  enqueue(
+    sessionId: string,
+    prompt: string,
+    options?: { author?: string; recordPrompt?: boolean },
+  ): void
+  noteSchedule(sessionId: string, note: ScheduleNote): void
   hasSession(sessionId: string): boolean
   isRunning(sessionId: string): boolean
 }
@@ -96,6 +102,12 @@ export class Scheduler {
       error: outcome.error,
       ...(outcome.checkSessions ? { checkSessions: outcome.checkSessions } : {}),
     })
+
+    // A failure is written where the person will look for it: the session
+    // that asked for the schedule, which may differ from the one it targeted.
+    if (status === 'failed' && outcome.error) {
+      this.deps.sessions.noteSchedule(schedule.originSessionId, failedNote(schedule, outcome.error))
+    }
   }
 
   private deliverToSession(schedule: Schedule, recurring: boolean): Outcome {
@@ -110,11 +122,28 @@ export class Scheduler {
     // A repeat that lands on a busy session is skipped, not queued: queued
     // repeats pile up behind a long turn and then all arrive at once.
     if (recurring && this.deps.sessions.isRunning(sessionId)) {
-      return { status: 'active', error: 'skipped: the session was still busy' }
+      const reason = 'the session was still busy'
+      this.deps.sessions.noteSchedule(sessionId, skippedNote(schedule, reason))
+      return { status: 'active', error: `skipped: ${reason}` }
     }
 
-    this.deps.sessions.enqueue(sessionId, schedule.message, { author: SCHEDULER_AUTHOR })
+    this.deliver(sessionId, schedule, schedule.message)
     return { status: 'active', error: null }
+  }
+
+  /**
+   * Hands a message to a session and says so in its transcript.
+   *
+   * The note carries the text, so the prompt is recorded once — as the note —
+   * rather than again as a user message. Attributed to the scheduler, so it
+   * is never read as the person's own words.
+   */
+  private deliver(sessionId: string, schedule: Schedule, prompt: string): void {
+    this.deps.sessions.noteSchedule(sessionId, sentNote(schedule, prompt))
+    this.deps.sessions.enqueue(sessionId, prompt, {
+      author: SCHEDULER_AUTHOR,
+      recordPrompt: false,
+    })
   }
 
   /**
@@ -143,13 +172,15 @@ export class Scheduler {
         sessionId = this.deps.sessions.create(agentId, CHECK_SESSION_TITLE).id
         checkSessions[agentId] = sessionId
       } else if (recurring && this.deps.sessions.isRunning(sessionId)) {
+        this.deps.sessions.noteSchedule(
+          sessionId,
+          skippedNote(schedule, 'the check-in was still running'),
+        )
         skipped.push(agentId)
         continue
       }
 
-      this.deps.sessions.enqueue(sessionId, checkInPrompt(schedule.message, tasks), {
-        author: SCHEDULER_AUTHOR,
-      })
+      this.deliver(sessionId, schedule, checkInPrompt(schedule.message, tasks))
     }
 
     return {

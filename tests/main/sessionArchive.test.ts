@@ -48,18 +48,6 @@ describe('archiving a session', () => {
     )
   })
 
-  test('leaves archived sessions out of the liveness check-in', () => {
-    db.prepare(
-      `INSERT INTO tasks (id, title, status, priority, assignee_id, created_at, updated_at)
-       VALUES ('T-1', 'Task', 'in_progress', 'medium', 'debugging', 0, 0)`,
-    ).run()
-    const session = sessions.create({ agentId: 'debugging', title: 'On task', origin: 'you', taskId: 'T-1' })
-    expect(sessions.livenessCandidates(Date.now()).map((s) => s.id)).toContain(session.id)
-
-    sessions.setArchived(session.id, true)
-    expect(sessions.livenessCandidates(Date.now())).toEqual([])
-  })
-
   test('listArchived returns only archived sessions, most recently archived first', () => {
     const first = aSession('debugging', 'First')
     const second = aSession('review', 'Second')
