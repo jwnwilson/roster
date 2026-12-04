@@ -82,7 +82,18 @@ export interface SendOptions {
   recordPrompt?: boolean
   /** The transcript label for an automated prompt; manual prompts remain “you”. */
   author?: string
+  /**
+   * How many agent-to-agent messages deep this turn is. Zero for anything a
+   * person started. A message from another agent carries its sender's hop
+   * plus one, so MAX_AGENT_MESSAGE_HOPS bounds a chain however it is answered.
+   */
+  agentHops?: number
 }
+
+/** The outcome of sending a message into another session. */
+export type MessageResult =
+  | { ok: true; recipient: string; queued: boolean }
+  | { ok: false; reason: string }
 
 /**
  * How many handoffs deep Roster will keep starting turns by itself.
@@ -93,6 +104,15 @@ export interface SendOptions {
  * brief is still recorded; it just waits for a person to press send.
  */
 export const MAX_HANDOFF_DEPTH = 3
+
+/**
+ * How many agent-to-agent messages may follow one another without a person.
+ *
+ * Two agents answering each other's messages would otherwise run for as long
+ * as the subscription lasts, exactly as an unbounded handoff chain would. Past
+ * this the send is refused and the sender is told to hand it to a person.
+ */
+export const MAX_AGENT_MESSAGE_HOPS = 5
 
 /** Everything the manager emits so the renderer can follow a live turn. */
 export type SessionEvent =
@@ -184,6 +204,8 @@ export class SessionManager {
   private listeners = new Set<(event: SessionEvent) => void>()
   /** Turns Roster owes a session once its current one ends, in send order. */
   private queued = new Map<string, Array<{ prompt: string; options: SendOptions }>>()
+  /** The agent-message hop each session's most recent turn started at. See SendOptions.agentHops. */
+  private turnHops = new Map<string, number>()
   /**
    * The last project brief each session was sent, so an unchanged one is not
    * sent twice. See withProjectBrief.
@@ -362,6 +384,63 @@ export class SessionManager {
     return depth
   }
 
+  /**
+   * Sends a message from one session into another session, as its next turn.
+   *
+   * The text reaches the recipient as a note from the sending agent, carrying
+   * the sender's session id so the recipient can reply. A busy recipient
+   * takes it behind its current turn rather than refusing.
+   *
+   * Refused rather than thrown: the sender is an agent that needs a reason
+   * it can read. Targets must be live sessions other than the sender's own.
+   */
+  messageSession(input: {
+    fromAgentId: string
+    fromSessionId: string
+    toSessionId: string
+    text: string
+  }): MessageResult {
+    if (input.toSessionId === input.fromSessionId) {
+      return { ok: false, reason: 'A session cannot send a message to itself.' }
+    }
+
+    const to = this.sessions.findById(input.toSessionId)
+    if (!to) return { ok: false, reason: `No session with id "${input.toSessionId}".` }
+
+    const toAgent = this.agents.findById(to.agentId)
+    const recipient = `${toAgent?.name ?? 'agent'} · ${to.name ?? to.title}`
+    if (to.archivedAt !== null) {
+      return { ok: false, reason: `${recipient} is archived, so it cannot take messages.` }
+    }
+
+    const hops = (this.turnHops.get(input.fromSessionId) ?? 0) + 1
+    if (hops > MAX_AGENT_MESSAGE_HOPS) {
+      return {
+        ok: false,
+        reason:
+          `Agent messages have gone back and forth ${MAX_AGENT_MESSAGE_HOPS} times without a person. ` +
+          'Stop here and ask a person to take it from this point.',
+      }
+    }
+
+    const from = this.sessions.findById(input.fromSessionId)
+    const fromAgent = this.agents.findById(input.fromAgentId)
+    const fromName = fromAgent?.name ?? 'another agent'
+    const queued = this.isStreaming(to.id)
+
+    this.enqueue(
+      to.id,
+      `Message from ${fromName} (session ${input.fromSessionId}):\n\n${input.text}\n\n` +
+        `To reply, send to session ${input.fromSessionId}.`,
+      {
+        author: `${fromName} · ${from?.name ?? from?.title ?? 'session'}`,
+        agentHops: hops,
+      },
+    )
+
+    return { ok: true, recipient, queued }
+  }
+
   isStreaming(sessionId: string): boolean {
     return this.active.has(sessionId)
   }
@@ -460,6 +539,8 @@ export class SessionManager {
 
     const agent = this.agents.findById(session.agentId)
     if (!agent) throw new Error(`unknown agent "${session.agentId}"`)
+
+    this.turnHops.set(sessionId, options.agentHops ?? 0)
 
     const runner = getRunner(agent.runner)
     if (!runner) {
@@ -1194,6 +1275,13 @@ export class SessionManager {
       closeSession: async (childSessionId) => this.archiveChildSession(session.id, childSessionId),
       requestUserDecision: (questions) => this.requestUserDecision(session.id, questions),
       renameSession: (name) => this.renameSession(session.id, name),
+      messageSession: ({ toSessionId, text }) =>
+        this.messageSession({
+          fromAgentId: agent.id,
+          fromSessionId: session.id,
+          toSessionId,
+          text,
+        }),
     }
 
     // The board is opt-in per agent, like any other MCP server. An agent that

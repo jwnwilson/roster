@@ -33,6 +33,7 @@ function fullSet(): BuiltinToolSet {
       closeSession: async () => false,
       requestUserDecision: async () => ({ approved: false, answers: {} }),
       renameSession: (name) => name,
+      messageSession: () => ({ ok: true, recipient: 'Review Agent · PR', queued: false }),
     },
     tasks: {
       list: () => [],
@@ -199,6 +200,7 @@ describe('the handlers behind those definitions', () => {
           openSession,
           closeSession: async () => false,
           renameSession: () => null,
+          messageSession: () => ({ ok: false as const, reason: 'unused' }),
           requestUserDecision: async () => ({ approved: false, answers: {} }),
         },
       },
@@ -231,6 +233,7 @@ describe('the handlers behind those definitions', () => {
           openSession: () => ({ sessionId: 's', label: 'l', started: true }),
           closeSession: async () => false,
           renameSession: () => null,
+          messageSession: () => ({ ok: false as const, reason: 'unused' }),
           requestUserDecision,
         },
       },
@@ -262,6 +265,48 @@ describe('the handlers behind those definitions', () => {
   })
 })
 
+describe('send_message', () => {
+  function withSend(messageSession: BuiltinToolSet['roster']['messageSession']) {
+    return builtinToolDefinitions(
+      { roster: { ...fullSet().roster, messageSession } },
+      AGENT.id,
+    )
+  }
+
+  async function run(set: ReturnType<typeof withSend>, args: Record<string, unknown>) {
+    const tool = set.find((entry) => entry.name === 'send_message')
+    if (!tool) throw new Error('no send_message tool')
+    return JSON.stringify(await tool.handler(args as never, undefined))
+  }
+
+  test('hands the text to the roster, addressed by session id', async () => {
+    const messageSession = vi.fn(() => ({ ok: true as const, recipient: 'Review Agent · PR', queued: false }))
+
+    const result = await run(withSend(messageSession), { session_id: 'sess-2', text: 'Ready for review' })
+
+    expect(messageSession).toHaveBeenCalledWith({ toSessionId: 'sess-2', text: 'Ready for review' })
+    expect(result).toContain('Sent to Review Agent')
+    expect(result).not.toContain('"isError":true')
+  })
+
+  test('says so when the recipient was busy and the message is queued', async () => {
+    const set = withSend(() => ({ ok: true as const, recipient: 'Review Agent · PR', queued: true }))
+
+    const result = await run(set, { session_id: 'sess-2', text: 'Ping' })
+
+    expect(result).toContain('queued')
+  })
+
+  test('reports the refusal reason as an error, so the sender knows it did not land', async () => {
+    const set = withSend(() => ({ ok: false as const, reason: 'No session with id "ghost".' }))
+
+    const result = await run(set, { session_id: 'ghost', text: 'Hi' })
+
+    expect(result).toContain('"isError":true')
+    expect(result).toContain('No session with id')
+  })
+})
+
 describe('handing work to another agent', () => {
   function rosterOnly(
     overrides: Partial<{
@@ -280,6 +325,7 @@ describe('handing work to another agent', () => {
             (() => ({ sessionId: 's', label: 'Me · Fix', started: true })),
           closeSession: overrides.closeSession ?? (async () => false),
           renameSession: () => null,
+          messageSession: () => ({ ok: false as const, reason: 'unused' }),
           requestUserDecision:
             overrides.requestUserDecision ?? (async () => ({ approved: false, answers: {} })),
         },
@@ -321,6 +367,7 @@ describe('handing work to another agent', () => {
           openSession: () => ({ sessionId: 's', label: 'l', started: true }),
           closeSession: async () => false,
           renameSession: () => null,
+          messageSession: () => ({ ok: false as const, reason: 'unused' }),
           requestUserDecision: async () => ({ approved: false, answers: {} }),
         },
       },

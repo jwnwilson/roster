@@ -615,6 +615,7 @@ describe('in-process tool allowlists', () => {
         openSession: () => ({ sessionId: 's', label: 'l', started: true }),
         closeSession: async () => false,
         renameSession: () => null,
+        messageSession: () => ({ ok: false as const, reason: 'unused' }),
         requestUserDecision: async () => ({ approved: false, answers: {} }),
       },
       'me',
