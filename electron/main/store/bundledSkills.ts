@@ -1,4 +1,4 @@
-import { mkdir, writeFile, access } from 'node:fs/promises'
+import { mkdir, writeFile, access, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { skillsDir } from './paths'
 import { writeSkillPluginManifest } from './skillPlugin'
@@ -101,12 +101,54 @@ should not have to run the app to trust the PR.
 }
 
 /**
+ * Bundled skills that live as real folders under `resources/skills`, and that
+ * every agent has enabled whatever its own `skills` list says. Must match the
+ * folders in that directory; a test holds the two together.
+ */
+export const ROSTER_SKILL_NAMES: readonly string[] = ['roster-task-board']
+
+/**
+ * Where the folder-based bundled skills are, in the running build.
+ *
+ * Packaged, electron-builder copies them to `resources/skills` beside the app
+ * (`extraResources` in package.json), outside app.asar. Development reads the
+ * repo checkout, mirroring desktopHelperPath.
+ */
+export function bundledSkillsSource(
+  isPackaged: boolean,
+  resourcesPath: string,
+  cwd: string,
+): string {
+  return isPackaged ? join(resourcesPath, 'skills') : join(cwd, 'resources', 'skills')
+}
+
+/**
+ * The skills an agent has enabled: the ones its own `skills` list names, plus
+ * every folder-based bundled skill. Pure, so the rule is testable without a
+ * session.
+ */
+export function enabledSkillsFor<T extends { name: string }>(
+  agentSkills: readonly string[],
+  library: readonly T[],
+): T[] {
+  const wanted = new Set([...agentSkills, ...ROSTER_SKILL_NAMES])
+  return library.filter((skill) => wanted.has(skill.name))
+}
+
+/**
  * Writes each bundled skill whose directory has no SKILL.md yet, then makes
  * sure the library is loadable as a plugin. Returns the names it installed, so
  * a launch that changes nothing reports nothing.
+ *
+ * `sourceDir` holds folder-based skills (see ROSTER_SKILL_NAMES). A folder is
+ * copied only when its SKILL.md is missing, so a user's edit survives a launch.
  */
-export async function installBundledSkills(): Promise<string[]> {
+export async function installBundledSkills(sourceDir?: string): Promise<string[]> {
   const installed: string[] = []
+
+  if (sourceDir !== undefined) {
+    for (const name of await installFolderSkills(sourceDir)) installed.push(name)
+  }
 
   for (const [name, body] of Object.entries(BUNDLED_SKILLS)) {
     const dir = join(skillsDir(), name)
@@ -125,6 +167,30 @@ export async function installBundledSkills(): Promise<string[]> {
 
   if (installed.length > 0) await writeSkillPluginManifest()
   return installed
+}
+
+async function installFolderSkills(sourceDir: string): Promise<string[]> {
+  const installed: string[] = []
+  const entries = await readdir(sourceDir, { withFileTypes: true })
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const target = join(skillsDir(), entry.name)
+    if (await exists(join(target, 'SKILL.md'))) continue
+
+    await copyTree(join(sourceDir, entry.name), target)
+    installed.push(entry.name)
+  }
+  return installed
+}
+
+async function copyTree(from: string, to: string): Promise<void> {
+  await mkdir(to, { recursive: true })
+  for (const entry of await readdir(from, { withFileTypes: true })) {
+    const source = join(from, entry.name)
+    const target = join(to, entry.name)
+    if (entry.isDirectory()) await copyTree(source, target)
+    else if (entry.isFile()) await writeFile(target, await readFile(source))
+  }
 }
 
 async function exists(path: string): Promise<boolean> {
