@@ -7,6 +7,7 @@ import type {
   Message,
   ProjectRepo,
   Question,
+  ContextUsage,
   Session,
   ToolMessage,
   Usage,
@@ -146,6 +147,8 @@ interface ActiveRun {
   decisionMessages: Map<string, ToolMessage>
   runnerId: string
   model: string
+  /** Window occupancy at the turn's latest request, if the runner sent one. */
+  context?: ContextUsage
   /** Prose received but not yet written or broadcast. */
   pendingText: string
   flushTimer: NodeJS.Timeout | null
@@ -832,6 +835,10 @@ export class SessionManager {
         // Raised through the runner callback, not the stream, so nothing here.
         return
 
+      case 'context':
+        run.context = event.context
+        return
+
       case 'usage': {
         const estimated = run.runnerId === 'codex'
           ? estimateCodexCost({
@@ -851,6 +858,7 @@ export class SessionManager {
           costType: estimated?.costType ?? 'actual',
           model: estimated?.model ?? null,
           rateTableVersion: estimated?.rateTableVersion ?? null,
+          context: event.context ?? run.context ?? null,
         }
         // Persist as well as emit, or the totals vanish on reload.
         this.usage.record(usage)

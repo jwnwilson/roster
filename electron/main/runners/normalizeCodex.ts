@@ -107,6 +107,14 @@ function fromTurnCompleted(message: Record<string, unknown>): RunnerEvent[] {
       inputTokens,
       cachedInputTokens,
       outputTokens,
+      // Codex reports one total per turn, not per request, so this is the
+      // window as a single request would have seen it. A turn that made
+      // several requests overstates it; the hover card says it is per turn.
+      context: {
+        freshTokens: Math.max(0, inputTokens - cachedInputTokens),
+        cachedTokens: cachedInputTokens,
+        outputTokens,
+      },
       // Unlike Claude, Codex's cached_input_tokens is how many of
       // input_tokens were cache hits — already counted, so adding it would
       // double them. reasoning_output_tokens sits inside output_tokens too.

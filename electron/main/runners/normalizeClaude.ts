@@ -88,6 +88,22 @@ function fromAssistant(message: Record<string, unknown>, streaming: boolean): Ru
     }
   }
 
+  // The last request's own usage is the window's occupancy. The turn total in
+  // the result message adds up every request, so it cannot answer that.
+  const usage = isRecord(inner['usage']) ? inner['usage'] : null
+  if (usage !== null) {
+    const cacheCreation = asNumber(usage['cache_creation_input_tokens']) ?? 0
+    const cacheRead = asNumber(usage['cache_read_input_tokens']) ?? 0
+    events.push({
+      kind: 'context',
+      context: {
+        freshTokens: asNumber(usage['input_tokens']) ?? 0,
+        cachedTokens: cacheCreation + cacheRead,
+        outputTokens: asNumber(usage['output_tokens']) ?? 0,
+      },
+    })
+  }
+
   return events
 }
 

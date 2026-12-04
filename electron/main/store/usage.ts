@@ -1,5 +1,5 @@
 import type { Db } from '../db'
-import { NO_PROJECT, type Agent, type AgentUsage, type SpendSummary, type Usage } from '../../../shared/types'
+import { NO_PROJECT, type Agent, type AgentUsage, type ContextUsage, type SpendSummary, type Usage } from '../../../shared/types'
 import { estimateCodexCost } from '../costs/codex'
 
 interface UsageRow {
@@ -12,6 +12,9 @@ interface UsageRow {
   cost_type: 'actual' | 'estimated' | 'unavailable'
   model: string | null
   rate_table_version: string | null
+  context_fresh: number | null
+  context_cached: number | null
+  context_output: number | null
 }
 
 
@@ -35,9 +38,13 @@ export class UsageStore {
     this.db
       .prepare(
         `INSERT INTO usage
-           (session_id, input_tokens, output_tokens, total_tokens, cached_input_tokens, cost_usd, cost_type, model, rate_table_version)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           (session_id, input_tokens, output_tokens, total_tokens, cached_input_tokens, cost_usd, cost_type, model, rate_table_version,
+            context_fresh, context_cached, context_output)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (session_id) DO UPDATE SET
+           context_fresh = excluded.context_fresh,
+           context_cached = excluded.context_cached,
+           context_output = excluded.context_output,
            input_tokens  = excluded.input_tokens,
            output_tokens = excluded.output_tokens,
            total_tokens  = excluded.total_tokens,
@@ -57,6 +64,9 @@ export class UsageStore {
         usage.costType ?? 'actual',
         usage.model ?? null,
         usage.rateTableVersion ?? null,
+        usage.context?.freshTokens ?? null,
+        usage.context?.cachedTokens ?? null,
+        usage.context?.outputTokens ?? null,
       )
   }
 
@@ -164,6 +174,17 @@ export class UsageStore {
   }
 }
 
+function toContext(row: UsageRow): ContextUsage | null {
+  if (row.context_fresh === null || row.context_cached === null || row.context_output === null) {
+    return null
+  }
+  return {
+    freshTokens: row.context_fresh,
+    cachedTokens: row.context_cached,
+    outputTokens: row.context_output,
+  }
+}
+
 function toUsage(row: UsageRow): Usage {
   return {
     sessionId: row.session_id,
@@ -175,5 +196,6 @@ function toUsage(row: UsageRow): Usage {
     costType: row.cost_type,
     model: row.model,
     rateTableVersion: row.rate_table_version,
+    context: toContext(row),
   }
 }

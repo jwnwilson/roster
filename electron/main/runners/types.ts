@@ -1,5 +1,5 @@
 import type { BuiltinToolDefinition } from './toolDefinitions'
-import type { ModelInfo, Question, RunnerId, RunnerStatus } from '../../../shared/types'
+import type { ContextUsage, ModelInfo, Question, RunnerId, RunnerStatus } from '../../../shared/types'
 
 /**
  * A normalised event from any agent CLI. Each adapter translates its own
@@ -57,7 +57,15 @@ export type RunnerEvent =
        */
       totalTokens: number
       costUsd: number
+      /** Window occupancy at the last request, when the runner reports it per request. */
+      context?: ContextUsage
     }
+  /**
+   * What the latest model request sent. Claude reports this per message, so
+   * it arrives before the turn's usage total and the manager holds it until
+   * that total is recorded.
+   */
+  | { kind: 'context'; context: ContextUsage }
   /**
    * The CLI's own session id, for resume and fork. Codex reports it when the
    * thread opens; Claude reports it on the result, so `done` carries it too.

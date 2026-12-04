@@ -519,4 +519,12 @@ export const MIGRATIONS: readonly string[] = [
     WHERE notion_page_id IS NOT NULL;
   CREATE INDEX ix_task_comments_task ON task_comments (task_id, created_at);
   `,
+  // 20 — the window's occupancy at the last request, so the session rail can
+  // show how full it is. Nullable: rows written before this have no figure,
+  // and the rail says so rather than guessing from the turn total.
+  `
+  ALTER TABLE usage ADD COLUMN context_fresh   INTEGER;
+  ALTER TABLE usage ADD COLUMN context_cached  INTEGER;
+  ALTER TABLE usage ADD COLUMN context_output  INTEGER;
+  `,
 ]

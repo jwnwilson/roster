@@ -5,7 +5,8 @@ import { EXIT_PLAN_MODE } from '@shared/plans'
 import { sessionLabel } from '@shared/sessions'
 import { sessionNeedsAttention, statusColor } from '@shared/status'
 import { taskStatusColor } from '@shared/tasks'
-import { contextFraction, contextLabel, splitModel } from '@shared/models'
+import { contextFraction, contextUsed, contextWindowFor, splitModel } from '@shared/models'
+import { ContextRing } from '@/components/ContextRing'
 import { resolveWorkspace, type Workspace } from '@shared/workspace'
 import { AssistantChatPane } from '@/chat/AssistantChatPane'
 import { EditAgentModal } from './EditAgentModal'
@@ -681,9 +682,13 @@ function SessionCard() {
   // The same figure the grid cards show — cache included, which on Claude is
   // most of a turn.
   const tokens = usage?.totalTokens ?? 0
-  // Asked here rather than trusted from the stored fraction, which cannot
+  // Occupancy is what the window held at the last request. The turn total
+  // above adds every request together, so it would overstate the fill.
+  const context = usage?.context ?? null
+  const windowTokens = contextWindowFor(model)
+  // Asked here rather than trusted from a stored fraction, which cannot
   // distinguish "window unknown" from "window empty".
-  const fraction = contextFraction(model, tokens)
+  const fraction = context === null ? null : contextFraction(model, contextUsed(context))
 
   return (
     <section className="flex flex-col gap-[9px]">
@@ -709,20 +714,27 @@ function SessionCard() {
             )}
           </span>
         </div>
-        {fraction === null ? (
-          // No bar at all: an empty one reads as "plenty of room left", which
-          // is a claim Roster cannot make about a model it does not know.
-          <span className="text-xs text-faint-2">context window unknown for {model}</span>
-        ) : (
-          <>
-            <div className="mt-[2px] h-[4px] overflow-hidden rounded-[2px] bg-line">
-              <div className="h-full bg-accent" style={{ width: `${fraction * 100}%` }} />
-            </div>
-            <span className="text-xs text-faint-2">
-              {contextLabel(fraction)} of context window
+        <div className="flex items-center gap-[9px]">
+          <span className="text-base text-dim">Context</span>
+          {windowTokens === null ? (
+            // No wheel at all: an empty one reads as "plenty of room left",
+            // which is a claim Roster cannot make about a model it does not know.
+            <span className="ml-auto text-xs text-faint-2">window unknown for {model}</span>
+          ) : fraction === null || context === null ? (
+            // Sessions run before this was recorded have no figure to draw.
+            <span className="ml-auto text-xs text-faint-2">not reported yet</span>
+          ) : (
+            <span className="ml-auto flex items-center gap-[7px]">
+              <span className="text-xs text-faint-2">{Math.round((1 - fraction) * 100)}% free</span>
+              <ContextRing
+                free={1 - fraction}
+                windowTokens={windowTokens}
+                context={context}
+                model={model}
+              />
             </span>
-          </>
-        )}
+          )}
+        </div>
       </div>
 
       <SessionProject sessionId={activeId} />

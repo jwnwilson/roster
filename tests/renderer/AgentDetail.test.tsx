@@ -620,6 +620,7 @@ describe('AgentDetail — usage readout', () => {
           outputTokens: 18_402,
           totalTokens: 118402,
           costUsd: 1.24,
+          context: { freshTokens: 18_000, cachedTokens: 100_000, outputTokens: 0 },
         },
       },
     })
@@ -628,8 +629,32 @@ describe('AgentDetail — usage readout', () => {
     expect(await screen.findByText('118,402')).toBeInTheDocument()
     expect(screen.getByText('$1.24')).toBeInTheDocument()
     // Derived from the model's window, not from a number stored at turn time
-    // that goes stale the moment the agent's model changes.
-    expect(screen.getByText('12% of context window')).toBeInTheDocument()
+    // that goes stale the moment the agent's model changes. 118k of 1M used.
+    expect(screen.getByText('88% free')).toBeInTheDocument()
+    // The hover card names the parts of what is in use.
+    expect(screen.getByText('Cached')).toBeInTheDocument()
+    expect(screen.getByText('100,000')).toBeInTheDocument()
+  })
+
+  test('uses the window occupancy, not the turn total, for the wheel', async () => {
+    // Turn totals add up every request in the turn, so a long agentic turn
+    // would show a nearly full window while the window is far from full.
+    withSessions([aSession({ id: 's1' })])
+    useRoster.setState({
+      usage: {
+        s1: {
+          sessionId: 's1',
+          inputTokens: 0,
+          outputTokens: 0,
+          totalTokens: 900_000,
+          costUsd: 0,
+          context: { freshTokens: 10_000, cachedTokens: 0, outputTokens: 0 },
+        },
+      },
+    })
+    render(<AgentDetail />)
+
+    expect(await screen.findByText('99% free')).toBeInTheDocument()
   })
 
   test('says so rather than drawing a bar for a model it cannot size', async () => {
@@ -651,9 +676,9 @@ describe('AgentDetail — usage readout', () => {
     render(<AgentDetail />)
 
     expect(
-      await screen.findByText('context window unknown for gpt-6-unreleased'),
+      await screen.findByText('window unknown for gpt-6-unreleased'),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/% of context window/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/% free/)).not.toBeInTheDocument()
   })
 
   test('counts the cached tokens, matching the grid card', async () => {
@@ -703,14 +728,16 @@ describe('AgentDetail — usage readout', () => {
     render(<AgentDetail />)
 
     expect(await screen.findByText('No session open.')).toBeInTheDocument()
-    expect(screen.queryByText(/% of context window/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/% free/)).not.toBeInTheDocument()
   })
 
-  test('reads zero before a session has run', async () => {
+  test('says the window is not reported before a turn has recorded one', async () => {
+    // A figure drawn from nothing would read as a full wheel of free space.
     withSessions([aSession({ id: 's1' })])
     render(<AgentDetail />)
 
-    expect(await screen.findByText('0% of context window')).toBeInTheDocument()
+    expect(await screen.findByText('not reported yet')).toBeInTheDocument()
+    expect(screen.queryByText(/% free/)).not.toBeInTheDocument()
   })
 })
 

@@ -284,12 +284,29 @@ export interface Question {
 /* -------------------------------------------------------------------------
  * Usage — drives the token/spend readouts and the context-window bar.
  * ---------------------------------------------------------------------- */
+/**
+ * What filled the context window at the last model request of a turn.
+ *
+ * The three parts are the breakdown the hover card shows. Free space is
+ * whatever the model's window leaves over, so it is not stored.
+ */
+export interface ContextUsage {
+  /** Prompt tokens that were not served from cache. */
+  freshTokens: number
+  /** Prompt tokens served from, or written to, the prompt cache. */
+  cachedTokens: number
+  /** Tokens the last reply generated, which the next request will resend. */
+  outputTokens: number
+}
+
 export interface Usage {
   sessionId: string
   inputTokens: number
   outputTokens: number
   /** Every token consumed, cache included; see the runner event of the same name. */
   totalTokens: number
+  /** How full the window was at the last request. Null when the runner did not say. */
+  context?: ContextUsage | null
   /** Cache hits are a subset of Codex input tokens. */
   cachedInputTokens?: number
   /** Whether this is provider-billed, an API-equivalent estimate, or unknown. */

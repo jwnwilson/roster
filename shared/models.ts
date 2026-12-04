@@ -1,3 +1,5 @@
+import type { ContextUsage } from './types'
+
 /**
  * Context window sizes, in tokens.
  *
@@ -27,6 +29,11 @@ export function contextWindowFor(model: string): number | null {
   // Pi names models `provider/id`; the window belongs to the id.
   const bare = model.slice(model.indexOf('/') + 1)
   return CONTEXT_WINDOWS[model] ?? CONTEXT_WINDOWS[bare] ?? null
+}
+
+/** Tokens the window held at the last request: the three parts of the breakdown added up. */
+export function contextUsed(context: ContextUsage): number {
+  return context.freshTokens + context.cachedTokens + context.outputTokens
 }
 
 /**

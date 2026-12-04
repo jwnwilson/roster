@@ -114,6 +114,7 @@ describe('normalizeCodexMessage — turn completion', () => {
         outputTokens: 121,
         totalTokens: 29_344,
         costUsd: 0,
+        context: { freshTokens: 5_159, cachedTokens: 24_064, outputTokens: 121 },
       },
       { kind: 'done', runnerSessionId: '' },
     ])
