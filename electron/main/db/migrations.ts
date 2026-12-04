@@ -527,4 +527,28 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE usage ADD COLUMN context_cached  INTEGER;
   ALTER TABLE usage ADD COLUMN context_output  INTEGER;
   `,
+  // 21 — scheduled messages. An agent asks for a message to land later (or
+  // repeatedly); the scheduler fires due rows from the main process. Targets
+  // are this session, or every agent with work in progress or in review.
+  `
+  CREATE TABLE schedules (
+    id               TEXT PRIMARY KEY,
+    agent_id         TEXT NOT NULL,
+    target           TEXT NOT NULL
+      CHECK (target IN ('this_session', 'agents_with_active_tasks')),
+    session_id       TEXT,
+    message          TEXT NOT NULL,
+    interval_minutes INTEGER,
+    next_run_at      INTEGER NOT NULL,
+    last_run_at      INTEGER,
+    run_count        INTEGER NOT NULL DEFAULT 0,
+    status           TEXT NOT NULL
+      CHECK (status IN ('active', 'done', 'cancelled', 'failed')),
+    last_error       TEXT,
+    check_sessions   TEXT NOT NULL DEFAULT '{}',
+    created_at       INTEGER NOT NULL
+  );
+  CREATE INDEX ix_schedules_due ON schedules (status, next_run_at);
+  CREATE INDEX ix_schedules_agent ON schedules (agent_id, status);
+  `,
 ]

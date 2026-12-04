@@ -1,11 +1,18 @@
 import { z } from 'zod'
 import type { AnyZodRawShape, SdkMcpToolDefinition } from '@anthropic-ai/claude-agent-sdk'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { MEMORY_SERVER, PLANS_SERVER, ROSTER_SERVER, TASKS_SERVER } from '../../../shared/mcp'
+import {
+  MEMORY_SERVER,
+  PLANS_SERVER,
+  ROSTER_SERVER,
+  SCHEDULE_SERVER,
+  TASKS_SERVER,
+} from '../../../shared/mcp'
 import { buildRosterTools, type RosterTools } from './handoffTool'
 import { buildTaskTools, type TaskTools } from './taskTools'
 import { buildPlanTools, type PlanTools } from './planTools'
 import { buildMemoryTools, type MemoryTools } from './memoryTools'
+import { buildScheduleTools, type ScheduleTools } from './scheduleTools'
 
 /**
  * Every built-in tool set an agent might hold, already bound to this session.
@@ -19,6 +26,8 @@ export interface BuiltinToolSet {
   tasks?: TaskTools
   plans?: PlanTools
   memory?: MemoryTools
+  /** Present for every agent; the manager always supplies it when a schedule store exists. */
+  schedule?: ScheduleTools
 }
 
 /**
@@ -79,6 +88,7 @@ export function builtinToolDefinitions(
     ...(set.tasks ? group(TASKS_SERVER, buildTaskTools(set.tasks, currentAgentId, defineTool)) : []),
     ...(set.plans ? group(PLANS_SERVER, buildPlanTools(set.plans, defineTool)) : []),
     ...(set.memory ? group(MEMORY_SERVER, buildMemoryTools(set.memory, defineTool)) : []),
+    ...(set.schedule ? group(SCHEDULE_SERVER, buildScheduleTools(set.schedule, defineTool)) : []),
   ]
 }
 
@@ -88,7 +98,13 @@ export function builtinToolDefinitions(
  * Named rather than derived, because nothing in a tool definition says so.
  * Getting one wrong costs a hint, not correctness — see `annotationsFor`.
  */
-const READ_ONLY_TOOLS = new Set(['list_agents', 'list_tasks', 'read_task', 'recall'])
+const READ_ONLY_TOOLS = new Set([
+  'list_agents',
+  'list_tasks',
+  'read_task',
+  'recall',
+  'list_schedules',
+])
 
 /** One tool as an MCP client that is not the Agent SDK receives it. */
 export interface WireTool {

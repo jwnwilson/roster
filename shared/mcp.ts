@@ -39,6 +39,16 @@ export const PLANS_SERVER = 'plans'
  */
 export const MEMORY_SERVER = 'memory'
 
+/**
+ * Scheduling: ask Roster to send a message later, or on a repeat.
+ *
+ * Not in BUILTIN_MCP_SERVERS: every agent holds it by default, like handoff,
+ * so there is nothing to enable. Agents use it to check on work they are
+ * waiting for, and the tech lead uses it to nudge agents whose tasks are
+ * sitting in progress or in review.
+ */
+export const SCHEDULE_SERVER = 'schedule'
+
 export const BUILTIN_MCP_SERVERS: readonly BuiltinMcpServer[] = [
   {
     name: TASKS_SERVER,

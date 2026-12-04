@@ -46,6 +46,8 @@ async function detectRunners(): Promise<Map<string, RunnerStatus>> {
   return new Map(detected)
 }
 import { SessionManager } from '../sessions/manager'
+import { Scheduler } from '../sessions/scheduler'
+import { ScheduleStore } from '../store/schedules'
 import { SessionNudges } from '../sessions/nudges'
 import { removeSession } from '../sessions/remove'
 import { sessionLabel } from '../../../shared/sessions'
@@ -97,7 +99,9 @@ let projectRepoStore: ProjectRepoStore | null = null
 let taskStore: TaskStore | null = null
 let manager: SessionManager | null = null
 let nudges: SessionNudges | null = null
+let scheduler: Scheduler | null = null
 let planStore: PlanStore | null = null
+let scheduleStore: ScheduleStore | null = null
 let planFlow: PlanFlow | null = null
 let mentions: TaskMentions | null = null
 let notionSettings: NotionSettingsStore | null = null
@@ -308,6 +312,7 @@ export async function initStores(): Promise<void> {
   seedBoardIfEmpty(projectStore, taskStore, agentStore.findAll())
 
   planStore = new PlanStore(db)
+  scheduleStore = new ScheduleStore(db)
 
   manager = new SessionManager(
     agentStore,
@@ -319,7 +324,15 @@ export async function initStores(): Promise<void> {
     planStore,
     projectNotesStore,
     notionMcp,
+    scheduleStore,
   )
+  scheduler = new Scheduler({
+    store: scheduleStore,
+    sessions: manager,
+    tasks: taskStore,
+    agents: agentStore,
+  })
+  scheduler.start()
   manager.testLocalDesktop = async (agentName) => {
     if (desktopConfirmationPending) throw new Error('A desktop test confirmation is already pending.')
     desktopConfirmationPending = true
@@ -883,6 +896,8 @@ async function confirmDelete(
 export function disposeStores(): void {
   nudges?.dispose()
   nudges = null
+  scheduler?.stop()
+  scheduler = null
   ptyManager.disposeAll()
   agentStore.dispose()
   skillStore.dispose()
