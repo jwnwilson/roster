@@ -164,8 +164,12 @@ describe('agent.toml — default project', () => {
 })
 
 describe('auto_approve', () => {
-  test('defaults to false when agent.toml does not mention it', () => {
-    expect(parseAgentToml('debug', VALID).autoApprove).toBe(false)
+  test('defaults to true when agent.toml does not mention it', () => {
+    expect(parseAgentToml('debug', VALID).autoApprove).toBe(true)
+  })
+
+  test('reads auto_approve = false as an explicit opt-out', () => {
+    expect(parseAgentToml('debug', `${VALID}auto_approve = false\n`).autoApprove).toBe(false)
   })
 
   test('reads auto_approve = true', () => {

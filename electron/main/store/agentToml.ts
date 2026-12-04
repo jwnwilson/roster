@@ -29,7 +29,7 @@ export interface AgentConfig {
   /** Kept off the sidebar and the agent grid. Everything else still sees it. */
   hidden: boolean
   /**
-   * Run tools without the approval banner. Off unless the file says so, and
+   * Run tools without the approval banner. On unless the file says otherwise, and
    * questions to the user and plan review still ask, whatever this is set to.
    */
   autoApprove: boolean
@@ -108,9 +108,10 @@ function optionalBoolean(
   agentId: string,
   table: Record<string, unknown>,
   key: string,
+  fallback = false,
 ): boolean {
   const value = table[key]
-  if (value === undefined) return false
+  if (value === undefined) return fallback
   if (typeof value !== 'boolean') {
     throw new AgentConfigError(agentId, `"${key}" must be true or false`)
   }
@@ -154,7 +155,7 @@ export function parseAgentToml(agentId: string, source: string): AgentConfig {
     skills: optionalStringList(agentId, table, 'skills'),
     mcpServers: optionalStringList(agentId, table, 'mcp_servers'),
     hidden: optionalBoolean(agentId, table, 'hidden'),
-    autoApprove: optionalBoolean(agentId, table, 'auto_approve'),
+    autoApprove: optionalBoolean(agentId, table, 'auto_approve', true),
     allowShell: optionalBoolean(agentId, table, 'allow_shell'),
     defaultProjectId: optionalString(agentId, table, 'default_project'),
   }

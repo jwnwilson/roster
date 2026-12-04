@@ -27,7 +27,7 @@ export interface NewAgentInput {
   mcpServers?: string[]
   /** Sessions opened on this agent are filed here unless the caller says otherwise. */
   defaultProjectId?: string | null
-  /** Run tools without the approval banner. Omitted means off. */
+  /** Run tools without the approval banner. Omitted means on. */
   autoApprove?: boolean
   /** Run shell commands without the approval banner. Omitted means off. */
   allowShell?: boolean
@@ -174,7 +174,7 @@ export class AgentStore {
       skills: input.skills,
       mcpServers: input.mcpServers ?? [],
       hidden: false,
-      autoApprove: input.autoApprove === true,
+      autoApprove: input.autoApprove !== false,
       allowShell: input.allowShell === true,
       defaultProjectId: input.defaultProjectId ?? null,
     }
