@@ -71,7 +71,7 @@ import { UsageStore } from '../store/usage'
 import { Updater, shouldCheckForUpdatesOnLaunch } from '../update/updater'
 import { databasePath, mcpConfigPath } from '../store/paths'
 import { seedIfEmpty } from '../store/seed'
-import { installBundledSkills } from '../store/bundledSkills'
+import { bundledSkillsSource, installBundledSkills } from '../store/bundledSkills'
 import { seedBoardIfEmpty } from '../store/seedBoard'
 import { dismissSetup, markPermissionsReviewed, prepareFirstRun } from '../store/firstRun'
 import { systemPermissionsFor } from '../permissions/electronDeps'
@@ -260,7 +260,7 @@ export async function initStores(): Promise<void> {
   await seedIfEmpty(mcpConfigPath())
   // Every launch, not only the first: a release that adds a skill reaches
   // existing libraries too. Never overwrites a skill the user has changed.
-  await installBundledSkills()
+  await installBundledSkills(bundledSkillsSource(app.isPackaged, process.resourcesPath, process.cwd()))
 
   // Detect first: an agent's status depends on whether its runner is usable,
   // and first-run seeding will only point agents at a CLI that is installed.
