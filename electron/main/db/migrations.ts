@@ -527,7 +527,7 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE usage ADD COLUMN context_cached  INTEGER;
   ALTER TABLE usage ADD COLUMN context_output  INTEGER;
   `,
-  // 21 — scheduled messages. An agent asks for a message to land later (or
+  // 23 — scheduled messages. An agent asks for a message to land later (or
   // repeatedly); the scheduler fires due rows from the main process. Targets
   // are this session, or every agent with work in progress or in review.
   `
