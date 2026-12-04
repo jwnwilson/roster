@@ -153,6 +153,11 @@ export interface RosterState {
    */
   namingSessionId: string | null
   /**
+   * Whether the name box takes the caret when it opens. Only a deliberate
+   * click on the tab earns that; the nudge after "+ New session" does not.
+   */
+  namingFocus: boolean
+  /**
    * Sidebar rows showing their sessions, by agent id.
    *
    * Absent means shut: the rail is 216px wide, and a roster that unfolded
@@ -265,8 +270,11 @@ export interface RosterState {
   selectBacklogTask(taskId: string): void
   /** Replaces one session wherever it is listed, after it has been written. */
   replaceSession(session: Session): void
-  /** Opens the name box on a session, or closes it with null. */
-  setNamingSession(sessionId: string | null): void
+  /**
+   * Opens the name box on a session in its tab, or closes it with null. Pass
+   * `focus` only for a deliberate open; the nudge leaves the caret alone.
+   */
+  setNamingSession(sessionId: string | null, focus?: boolean): void
   toggleTool(id: string): void
   togglePlanMode(sessionId: string): void
   setPlanMode(sessionId: string, on: boolean): void
@@ -341,6 +349,7 @@ export const useRoster = create<RosterState>((set, get) => ({
   openTools: {},
   planMode: {},
   namingSessionId: null,
+  namingFocus: false,
   expandedAgents: {},
   query: '',
   gridQuery: '',
@@ -441,7 +450,8 @@ export const useRoster = create<RosterState>((set, get) => ({
       ),
     })),
 
-  setNamingSession: (namingSessionId) => set({ namingSessionId }),
+  setNamingSession: (namingSessionId, focus = false) =>
+    set({ namingSessionId, namingFocus: namingSessionId !== null && focus }),
 
   toggleTool: (id) => set((s) => ({ openTools: { ...s.openTools, [id]: !s.openTools[id] } })),
   togglePlanMode: (sessionId) =>

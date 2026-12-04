@@ -1136,33 +1136,57 @@ describe('AgentDetail — the flow a session belongs to', () => {
 describe('AgentDetail — naming a session', () => {
   const UNNAMED = aSession({ id: 's1', agentId: 'debugging', title: 'New session' })
 
+  // The name lives in the session's tab: the first click on a tab selects it,
+  // a second click on the open one names it. The rail holds no name box.
+  const tabNamed = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}`) })
+
   test('a named session is listed by its name, not by what opened it', async () => {
     withSessions([{ ...UNNAMED, name: 'Pool leak on 504' }])
     render(<AgentDetail />)
 
-    // Anchored: the tab's own delete control is labelled "Delete session
+    // Anchored: the tab's own archive control is labelled "Archive session
     // <name>", so an unanchored match finds both of them.
-    expect(await screen.findByRole('button', { name: /^Pool leak on 504/ })).toBeInTheDocument()
+    expect(await tabNamed('Pool leak on 504')).toBeInTheDocument()
     // "New session" is what every session is created as; showing it on a tab
     // that has been named would be showing the wrong one of the two facts.
     expect(screen.queryByText('New session')).not.toBeInTheDocument()
   })
 
-  test('an unnamed session still reads as something, and asks to be named', async () => {
+  test('an unnamed session still reads as something, and says it can be named', async () => {
     withSessions([UNNAMED])
     render(<AgentDetail />)
 
     // The tab still reads as something — the title it was created with.
     expect(await screen.findByText('New session')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Name this session' })).toBeInTheDocument()
+    expect(await tabNamed('New session')).toHaveAttribute('title', 'Click to name this session')
   })
 
-  test('a named session offers a rename instead of the nudge', async () => {
+  test('a named session says it can be renamed, in the tab', async () => {
     withSessions([{ ...UNNAMED, name: 'Pool leak on 504' }])
     render(<AgentDetail />)
 
-    expect(await screen.findByRole('button', { name: 'Rename session' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Name this session' })).not.toBeInTheDocument()
+    expect(await tabNamed('Pool leak on 504')).toHaveAttribute('title', 'Click to rename')
+  })
+
+  test('the session panel no longer carries a name box', async () => {
+    withSessions([UNNAMED])
+    render(<AgentDetail />)
+
+    await tabNamed('New session')
+    expect(screen.queryByText('Name this session')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Session name')).not.toBeInTheDocument()
+  })
+
+  test('selecting a tab that is not open does not open its name box', async () => {
+    const user = userEvent.setup()
+    const other = aSession({ id: 's2', agentId: 'debugging', title: 'Second' })
+    withSessions([UNNAMED, other])
+    render(<AgentDetail />)
+
+    await user.click(await tabNamed('Second'))
+
+    expect(useRoster.getState().sess['debugging']).toBe('s2')
+    expect(useRoster.getState().namingSessionId).toBeNull()
   })
 
   test('naming one writes through and relabels it everywhere', async () => {
@@ -1177,7 +1201,7 @@ describe('AgentDetail — naming a session', () => {
     useRoster.setState({ sessions: { debugging: [UNNAMED] }, sess: { debugging: 's1' } })
     render(<AgentDetail />)
 
-    await user.click(await screen.findByRole('button', { name: 'Name this session' }))
+    await user.click(await tabNamed('New session'))
     await user.type(screen.getByLabelText('Session name'), 'Pool leak on 504{Enter}')
 
     await waitFor(() =>
@@ -1186,6 +1210,7 @@ describe('AgentDetail — naming a session', () => {
     await waitFor(() =>
       expect(useRoster.getState().sessions['debugging']?.[0]?.name).toBe('Pool leak on 504'),
     )
+    expect(await tabNamed('Pool leak on 504')).toBeInTheDocument()
   })
 
   test('a name that is only whitespace leaves the session unnamed', async () => {
@@ -1199,14 +1224,13 @@ describe('AgentDetail — naming a session', () => {
     useRoster.setState({ sessions: { debugging: [UNNAMED] }, sess: { debugging: 's1' } })
     render(<AgentDetail />)
 
-    await user.click(await screen.findByRole('button', { name: 'Name this session' }))
+    await user.click(await tabNamed('New session'))
     await user.type(screen.getByLabelText('Session name'), '   {Enter}')
 
     // Never blocking: the box closes, the session carries on unnamed, and
     // nothing is written that would have to be undone.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Name this session' })).toBeInTheDocument(),
-    )
+    await waitFor(() => expect(screen.queryByLabelText('Session name')).not.toBeInTheDocument())
+    expect(await tabNamed('New session')).toBeInTheDocument()
     expect(window.roster.sessions.setName).not.toHaveBeenCalled()
   })
 
@@ -1222,7 +1246,7 @@ describe('AgentDetail — naming a session', () => {
     useRoster.setState({ sessions: { debugging: [UNNAMED] }, sess: { debugging: 's1' } })
     render(<AgentDetail />)
 
-    await user.click(await screen.findByRole('button', { name: 'Name this session' }))
+    await user.click(await tabNamed('New session'))
     await user.type(screen.getByLabelText('Session name'), 'Pool leak')
     await user.tab()
 
@@ -1244,11 +1268,11 @@ describe('AgentDetail — naming a session', () => {
     useRoster.setState({ sessions: { debugging: [named] }, sess: { debugging: 's1' } })
     render(<AgentDetail />)
 
-    await user.click(await screen.findByRole('button', { name: 'Rename session' }))
+    await user.click(await tabNamed('Pool leak on 504'))
     await user.type(screen.getByLabelText('Session name'), ' rewritten{Escape}')
 
     expect(window.roster.sessions.setName).not.toHaveBeenCalled()
-    expect(await screen.findByRole('button', { name: 'Rename session' })).toBeInTheDocument()
+    expect(await tabNamed('Pool leak on 504')).toBeInTheDocument()
   })
 
   test('a failed write says so rather than showing a name nothing holds', async () => {
@@ -1262,7 +1286,7 @@ describe('AgentDetail — naming a session', () => {
     useRoster.setState({ sessions: { debugging: [UNNAMED] }, sess: { debugging: 's1' } })
     render(<AgentDetail />)
 
-    await user.click(await screen.findByRole('button', { name: 'Name this session' }))
+    await user.click(await tabNamed('New session'))
     await user.type(screen.getByLabelText('Session name'), 'Pool leak{Enter}')
 
     expect(await screen.findByText(/unknown session/)).toBeInTheDocument()
@@ -1299,10 +1323,68 @@ describe('AgentDetail — naming a session', () => {
     useRoster.setState({ sessions: { debugging: [UNNAMED] }, sess: { debugging: 's1' } })
     render(<AgentDetail />)
 
-    await user.click(await screen.findByRole('button', { name: 'Name this session' }))
+    await user.click(await tabNamed('New session'))
 
     // Asked for, rather than offered: here the caret is the whole point.
     expect(await screen.findByLabelText('Session name')).toHaveFocus()
+  })
+})
+
+describe('AgentDetail — the configuration rail', () => {
+  const SESSION = aSession({ id: 's1', agentId: 'debugging', title: 'Pool leak' })
+
+  function configuration(): HTMLElement {
+    const heading = screen.getByText('Configuration')
+    return heading.closest('section') as HTMLElement
+  }
+
+  test('says where the session works, in place of the default directory', async () => {
+    withSessions([SESSION])
+    render(<AgentDetail />)
+
+    const rail = configuration()
+    expect(await within(rail).findByText('Working in')).toBeInTheDocument()
+    expect(within(rail).queryByText('Default dir')).not.toBeInTheDocument()
+  })
+
+  test('shows the default directory under Working in when no session is open', () => {
+    useRoster.setState({ sessions: { debugging: [] }, sess: {} })
+    render(<AgentDetail />)
+
+    const rail = configuration()
+    expect(within(rail).getByText('Working in')).toBeInTheDocument()
+    expect(within(rail).getByText('the agent’s default directory')).toBeInTheDocument()
+  })
+
+  test('the project picker sits in its own section below Configuration', async () => {
+    withSessions([SESSION])
+    useRoster.setState({ projects: [aProject({ id: 'p1', name: 'API reliability' })] })
+    render(<AgentDetail />)
+
+    const picker = await screen.findByLabelText('Session project')
+    expect(picker).toHaveValue('none')
+    // Not one of the text rows: a dropdown there reads as out of place.
+    expect(configuration()).not.toContainElement(picker)
+    const section = screen.getByText('Project').closest('section') as HTMLElement
+    expect(section).toContainElement(picker)
+    expect(configuration().compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test('MCP server names wrap between whole names, never inside one', async () => {
+    withSessions([SESSION])
+    useRoster.setState({
+      agents: [{ ...AGENT, mcpServers: ['chrome-devtools', 'notion'] }],
+    })
+    render(<AgentDetail />)
+
+    const rail = configuration()
+    const value = within(rail).getByText('MCP').nextElementSibling as HTMLElement
+    expect(value).toHaveTextContent('chrome-devtools, notion')
+    // Each name is its own unit, so a hyphen is never a place to break it.
+    const name = within(value).getByText('chrome-devtools')
+    expect(name).toHaveClass('inline-block')
+    expect(name).toHaveClass('[overflow-wrap:anywhere]')
+    expect(value).not.toHaveClass('break-all')
   })
 })
 
