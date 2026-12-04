@@ -23,6 +23,7 @@ import { EXIT_PLAN_MODE, planFromToolInput } from '../../../shared/plans'
 import type { AgentStore } from '../store/agents'
 import type { McpStore } from '../store/mcp'
 import type { SessionStore } from '../store/sessions'
+import { enabledSkillsFor } from '../store/bundledSkills'
 import type { SkillStore } from '../store/skills'
 import type { UsageStore } from '../store/usage'
 import type { TaskStore } from '../store/tasks'
@@ -1404,11 +1405,10 @@ export class SessionManager {
   }
 
   private skillsFor(agent: Agent): EnabledSkill[] {
-    const enabled = new Set(agent.skills)
-    return this.skills
-      .findAll()
-      .filter((skill) => enabled.has(skill.name))
-      .map((skill) => ({ name: skill.name, path: resolve(skill.path) }))
+    return enabledSkillsFor(agent.skills, this.skills.findAll()).map((skill) => ({
+      name: skill.name,
+      path: resolve(skill.path),
+    }))
   }
 
   /**

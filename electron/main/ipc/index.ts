@@ -70,6 +70,7 @@ import { ProjectNotesStore } from '../store/projectNotes'
 import { UsageStore } from '../store/usage'
 import { Updater, shouldCheckForUpdatesOnLaunch } from '../update/updater'
 import { databasePath, mcpConfigPath } from '../store/paths'
+import { installBundledSkills } from '../store/bundledSkills'
 import { seedIfEmpty } from '../store/seed'
 import { seedBoardIfEmpty } from '../store/seedBoard'
 import { dismissSetup, markPermissionsReviewed, prepareFirstRun } from '../store/firstRun'
@@ -272,6 +273,9 @@ export async function initStores(): Promise<void> {
   // are a choice the user makes per agent.
   const piOnly = new Map([...runners].filter(([id]) => id === 'pi'))
   setup = await prepareFirstRun(agentStore, piOnly, { pi: await piRunner().defaultModel() })
+  // Every launch, not only fresh installs: the bundled copy has to match the
+  // release, and existing libraries never went through seedIfEmpty.
+  await installBundledSkills()
   await skillStore.load()
   await mcpStore.load()
   // Every install gets a browser, not only fresh ones. The first time they
