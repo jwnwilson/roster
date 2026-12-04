@@ -46,6 +46,9 @@ function handlers(sessionProjectId: string | null = null): Map<string, (args: ne
     update: (id) => tasks.findById(id) as never,
     comment: () => {},
     sessionProjectId,
+    linkCaller: () => ({ ok: true, previousSessionId: null, replacedTaskId: null }),
+    unlinkCaller: () => null,
+    linkedSessions: () => [],
   }
 
   buildTaskTools(board, 'debugging', factory)

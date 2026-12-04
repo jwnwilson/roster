@@ -50,7 +50,21 @@ export interface TaskTools {
     },
   ): Task
   comment(taskId: string, text: string): void
+  /**
+   * Links the calling session to a task. The session carries one task, so a
+   * link replaces any earlier one; the outcome says what it displaced.
+   */
+  linkCaller(taskId: string): LinkOutcome
+  /** Clears the calling session's link. Returns the task it was on, if any. */
+  unlinkCaller(): string | null
+  /** The sessions currently linked to a task, and the agent each belongs to. */
+  linkedSessions(taskId: string): Array<{ sessionId: string; agentName: string }>
 }
+
+/** What linking the caller did, for the agent to read. */
+export type LinkOutcome =
+  | { ok: true; previousSessionId: string | null; replacedTaskId: string | null }
+  | { ok: false; reason: string }
 
 /**
  * Every tool this server registers, as the SDK namespaces them.
@@ -69,6 +83,8 @@ export const TASK_TOOL_NAMES = [
   'mcp__tasks__update_task',
   'mcp__tasks__comment_on_task',
   'mcp__tasks__create_task',
+  'mcp__tasks__link_session_to_task',
+  'mcp__tasks__unlink_session',
 ] as const
 
 /**
@@ -230,11 +246,41 @@ export function buildTaskTools(tasks: TaskTools, currentAgentId: string, tool: T
         projectId,
       })
 
-      return text(`Created ${created.id}.`)
+      // The agent that made a task is the one working it, so it starts linked.
+      const link = tasks.linkCaller(created.id)
+      const linkedText = link.ok ? ' Linked this session to it.' : ''
+      return text(`Created ${created.id}.${linkedText}${linkNote(link, created.id)}`)
     },
   )
 
-  return [listTasks, readTask, updateTask, commentOnTask, createTask]
+  const linkSessionToTask = tool(
+    'link_session_to_task',
+    'Link this session to a task you have picked up, so Roster knows which session is working it. ' +
+      'It shows on the task, and Roster nudges this session if the task goes quiet. ' +
+      "Only this session can be linked: you cannot link another agent's session.",
+    { task_id: z.string().describe('The task key, e.g. ROS-101.') },
+    async (args: { task_id: string }) => {
+      if (!tasks.find(args.task_id)) return missing(args.task_id)
+
+      const link = tasks.linkCaller(args.task_id)
+      if (!link.ok) return text(link.reason, true)
+      return text(`Linked this session to ${args.task_id}.${linkNote(link, args.task_id)}`)
+    },
+  )
+
+  const unlinkSession = tool(
+    'unlink_session',
+    "Clear this session's link to its task. Use it when you hand a task off or finish with it, " +
+      'so Roster stops nudging a session that has moved on.',
+    {},
+    async () => {
+      const previous = tasks.unlinkCaller()
+      if (previous === null) return text('This session was not linked to a task.')
+      return text(`Unlinked this session from ${previous}.`)
+    },
+  )
+
+  return [listTasks, readTask, updateTask, commentOnTask, createTask, linkSessionToTask, unlinkSession]
 }
 
 /**
@@ -250,6 +296,26 @@ function sessionProjectFor(tasks: TaskTools): string | null {
   if (tasks.projectName(id) === null) return null
   if (tasks.isArchivedProject(id)) return null
   return id
+}
+
+/** What a link displaced, in words an agent can act on. Empty when nothing was displaced. */
+function linkNote(link: LinkOutcome, taskId: string): string {
+  if (!link.ok) return ''
+  const parts: string[] = []
+  if (link.replacedTaskId !== null && link.replacedTaskId !== taskId) {
+    parts.push(`This session is no longer linked to ${link.replacedTaskId}.`)
+  }
+  if (link.previousSessionId !== null) {
+    parts.push(`Session ${link.previousSessionId} was linked to ${taskId} before; it no longer is.`)
+  }
+  return parts.length === 0 ? '' : ` ${parts.join(' ')}`
+}
+
+/** The session on a task, as read_task shows it. */
+function sessionLine(task: Task, tasks: TaskTools): string {
+  const linked = tasks.linkedSessions(task.id)
+  if (linked.length === 0) return 'none'
+  return linked.map((link) => `${link.sessionId} (${link.agentName})`).join(', ')
 }
 
 /** One board line: enough to choose from, short enough to list fifty of. */
@@ -269,6 +335,7 @@ function describe(task: Task, tasks: TaskTools): string {
     `Priority: ${taskPriorityLabel(task.priority)}`,
     `Assignee: ${task.assigneeId === null ? 'unassigned' : (tasks.agentName(task.assigneeId) ?? task.assigneeId)}`,
     `Project: ${task.projectId === null ? 'none' : (tasks.projectName(task.projectId) ?? 'none')}`,
+    `Session: ${sessionLine(task, tasks)}`,
     `Labels: ${task.labels.length === 0 ? 'none' : task.labels.join(', ')}`,
     '',
     task.description.trim() === '' ? '(no description)' : task.description,

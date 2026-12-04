@@ -51,6 +51,7 @@ import { ScheduleStore } from '../store/schedules'
 import { removeSession } from '../sessions/remove'
 import { sessionLabel } from '../../../shared/sessions'
 import { TaskMentions } from '../sessions/mentions'
+import { startStallSweeper } from '../desktop/stallSweep'
 import { AgentStore } from '../store/agents'
 import { McpStore, withServer } from '../store/mcp'
 import { ProjectStore } from '../store/projects'
@@ -102,6 +103,7 @@ let planStore: PlanStore | null = null
 let scheduleStore: ScheduleStore | null = null
 let planFlow: PlanFlow | null = null
 let mentions: TaskMentions | null = null
+let stallSweeper: { stop(): void } | null = null
 let notionSettings: NotionSettingsStore | null = null
 let notionPush: NotionPush | null = null
 let notionAuth: NotionMcpAuth | null = null
@@ -364,6 +366,14 @@ export async function initStores(): Promise<void> {
     manager,
     (link) => broadcast(CHANNELS.tasksEvent, { type: 'task-session', taskId: link.taskId, link }),
   )
+  // Tasks left in progress or review with nobody moving them: nudge the
+  // session that owns them, or flag them for a person. See core/stallSweep.
+  stallSweeper = startStallSweeper({
+    tasks: taskStore,
+    sessions: sessionStore,
+    agents: agentStore,
+    runs: manager,
+  })
   // A second subscriber: a status move or a comment on an imported task is
   // written to the Notion page it came from. Silent for tasks that did not
   // come from Notion, which is most of them.
@@ -888,6 +898,8 @@ async function confirmDelete(
 export function disposeStores(): void {
   scheduler?.stop()
   scheduler = null
+  stallSweeper?.stop()
+  stallSweeper = null
   ptyManager.disposeAll()
   agentStore.dispose()
   skillStore.dispose()
