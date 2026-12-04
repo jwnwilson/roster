@@ -63,6 +63,7 @@ describe('UsageStore', () => {
       model: null,
       rateTableVersion: null,
       costUsd: 0.5,
+      context: { freshTokens: 8, cachedTokens: 80, outputTokens: 5 },
     })
 
     expect(store.forSession(s.id)).toEqual({
@@ -75,7 +76,26 @@ describe('UsageStore', () => {
       model: null,
       rateTableVersion: null,
       costUsd: 0.5,
+      context: { freshTokens: 8, cachedTokens: 80, outputTokens: 5 },
     })
+  })
+
+  test('a turn with no window figure reads back as none, not zero', () => {
+    const s = sessions.create({ agentId: 'a', title: 'x', origin: 'you' })
+    store.record({
+      sessionId: s.id,
+      inputTokens: 10,
+      outputTokens: 5,
+      totalTokens: 15,
+      cachedInputTokens: 0,
+      costType: 'actual',
+      model: null,
+      rateTableVersion: null,
+      costUsd: 0,
+      context: null,
+    })
+
+    expect(store.forSession(s.id)?.context).toBeNull()
   })
 
   test('replaces rather than accumulates, since runners report totals', () => {

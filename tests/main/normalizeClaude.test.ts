@@ -403,3 +403,34 @@ describe('normalizeClaudeMessage — token totals', () => {
     expect(usage).toMatchObject({ totalTokens: 0, costUsd: 0.5 })
   })
 })
+
+describe('normalizeClaudeMessage — window occupancy', () => {
+  test('reports the last request, counting cache as cached rather than fresh', () => {
+    const events = normalizeClaudeMessage({
+      type: 'assistant',
+      message: {
+        content: [{ type: 'text', text: 'done' }],
+        usage: {
+          input_tokens: 18,
+          cache_creation_input_tokens: 1_000,
+          cache_read_input_tokens: 77_000,
+          output_tokens: 297,
+        },
+      },
+    })
+
+    expect(events).toContainEqual({
+      kind: 'context',
+      context: { freshTokens: 18, cachedTokens: 78_000, outputTokens: 297 },
+    })
+  })
+
+  test('an assistant message without usage reports no occupancy', () => {
+    const events = normalizeClaudeMessage({
+      type: 'assistant',
+      message: { content: [{ type: 'text', text: 'done' }] },
+    })
+
+    expect(events.some((e) => e.kind === 'context')).toBe(false)
+  })
+})
