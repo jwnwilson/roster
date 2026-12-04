@@ -72,7 +72,7 @@ describe('the Tasks view switcher', () => {
     await openBacklog(user)
 
     // The handoff leaves the header alone; only the body below it changes.
-    expect(screen.getByRole('button', { name: 'Projects' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Manage projects' })).toBeInTheDocument()
     expect(screen.getByLabelText('Filter tasks')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New task' })).toBeInTheDocument()
   })

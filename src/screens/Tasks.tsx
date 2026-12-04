@@ -109,7 +109,7 @@ export function Tasks() {
 
   return (
     <div className="flex h-full flex-col">
-      <ScreenHeader title="Manage projects">
+      <ScreenHeader title="Projects">
         <Segmented
           ariaLabel="Tasks view"
           options={VIEWS}
@@ -132,7 +132,7 @@ export function Tasks() {
             className="cursor-pointer rounded-chip border border-line-input bg-transparent px-[11px] py-[5px] font-ui text-md text-ink-3 hover:border-line-hover"
             data-hoverable
           >
-            Projects
+            Manage projects
           </button>
           <button
             type="button"
