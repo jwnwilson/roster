@@ -725,6 +725,52 @@ describe('NewAgent', () => {
     )
   })
 
+  test('a new Claude agent is created with auto approve on', async () => {
+    const user = userEvent.setup()
+    useRoster.setState({ newRunner: 'claude' })
+    render(<NewAgent />)
+    await screen.findByRole('option', { name: /^claude-opus-5/ })
+
+    await user.type(screen.getByLabelText('Agent name'), 'Architect Agent')
+    await user.click(screen.getByRole('button', { name: 'Create agent' }))
+
+    await waitFor(() =>
+      expect(window.roster.agents.create).toHaveBeenCalledWith(
+        expect.objectContaining({ runner: 'claude', autoApprove: true }),
+      ),
+    )
+  })
+
+  test('a new agent on another runner is saved without auto approve, even though the switch defaults on', async () => {
+    const user = userEvent.setup()
+    useRoster.setState({ newRunner: 'codex' })
+    render(<NewAgent />)
+
+    await user.type(screen.getByLabelText('Agent name'), 'Codex Agent')
+    await user.click(screen.getByRole('button', { name: 'Create agent' }))
+
+    await waitFor(() =>
+      expect(window.roster.agents.create).toHaveBeenCalledWith(
+        expect.objectContaining({ runner: 'codex', autoApprove: false, allowShell: false }),
+      ),
+    )
+  })
+
+  test('a new Pi agent is saved with auto approve and MCP grants as chosen', async () => {
+    const user = userEvent.setup()
+    useRoster.setState({ newRunner: 'pi' })
+    render(<NewAgent />)
+
+    await user.type(screen.getByLabelText('Agent name'), 'Pi Agent')
+    await user.click(screen.getByRole('button', { name: 'Create agent' }))
+
+    await waitFor(() =>
+      expect(window.roster.agents.create).toHaveBeenCalledWith(
+        expect.objectContaining({ runner: 'pi', autoApprove: true, allowMcp: false }),
+      ),
+    )
+  })
+
   test('a new agent starts with every skill on', async () => {
     const user = userEvent.setup()
     useRoster.setState({ skills: [aSkill({ name: 'repro-harness' }), aSkill({ name: 'stack-triage' })] })

@@ -28,10 +28,10 @@ describe('AutoApproveField', () => {
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
-  test('is not offered for a harness that has no approval banner yet', () => {
+  test('is not offered for a harness with no approval banner', () => {
     render(<AutoApproveField on={false} onToggle={() => {}} supported={false} />)
 
     expect(screen.queryByRole('button', { name: 'Run tools without asking' })).toBeNull()
-    expect(screen.getByText(/only claude code agents/i)).toBeInTheDocument()
+    expect(screen.getByText(/only claude code and pi agents/i)).toBeInTheDocument()
   })
 })

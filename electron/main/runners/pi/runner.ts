@@ -7,6 +7,7 @@ import { isBrowserMcpTool } from '../../../../shared/mcp'
 import { planInstruction } from '../../sessions/planPrompt'
 import { rosterHome } from '../../store/paths'
 import { describeCommand } from '../claude'
+import { decideAutoApprove, type ApprovalGrants } from '../approvalPolicy'
 import { parseQuestions } from '../questions'
 import type { BuiltinToolDefinition } from '../toolDefinitions'
 import type { ApprovalDecision, Runner, RunnerEvent, StartOptions } from '../types'
@@ -45,6 +46,28 @@ import {
 
 /** Tools that only look. Everything else — shell, edits, MCP — asks first. */
 const UNGATED_BUILTINS = new Set(['read', 'grep', 'find', 'ls'])
+
+/** Pi's name for its shell tool; Claude Code's is `Bash`. */
+export const PI_SHELL_TOOL = 'bash'
+
+/**
+ * Whether Pi may run a tool call without asking. Looking tools, Roster's own
+ * tools and the browser never ask; otherwise the agent's grants decide, the
+ * same rules the Claude runner applies.
+ */
+export function piRunsWithoutAsking(
+  toolName: string,
+  input: Record<string, unknown>,
+  grants: ApprovalGrants,
+  rosterToolNames: ReadonlySet<string>,
+): boolean {
+  if (UNGATED_BUILTINS.has(toolName) || rosterToolNames.has(toolName)) return true
+  // A browser check is dozens of clicks; asking for each would make one
+  // unusable. The browser is headless with a throwaway profile, and the agent
+  // only has it if it was given it.
+  if (isBrowserMcpTool(toolName)) return true
+  return decideAutoApprove(toolName, input, grants, PI_SHELL_TOOL)
+}
 
 /** What planning may use: looking, and Roster's own tools. */
 const PLAN_TOOLS = ['read', 'grep', 'find', 'ls']
@@ -254,6 +277,11 @@ export class PiRunner implements Runner {
     }
 
     const builtinTools = options.builtinTools ?? []
+    const grants: ApprovalGrants = {
+      autoApprove: options.autoApprove === true,
+      allowShell: options.allowShell === true,
+      allowMcp: options.allowMcp === true,
+    }
     const rosterToolNames = new Set(builtinTools.map((tool) => tool.name))
 
     const appendSystemPrompt = [
@@ -289,12 +317,7 @@ export class PiRunner implements Runner {
         (pi) => {
           pi.on('tool_call', async (event) => {
             if (
-              UNGATED_BUILTINS.has(event.toolName) ||
-              rosterToolNames.has(event.toolName) ||
-              // A browser check is dozens of clicks; asking for each would
-              // make one unusable. The browser is headless with a throwaway
-              // profile, and the agent only has it if it was given it.
-              isBrowserMcpTool(event.toolName)
+              piRunsWithoutAsking(event.toolName, toRecord(event.input), grants, rosterToolNames)
             ) {
               return undefined
             }

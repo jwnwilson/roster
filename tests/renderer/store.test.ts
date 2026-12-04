@@ -363,6 +363,7 @@ describe('edit draft', () => {
       defaultProjectId: null,
       autoApprove: false,
       allowShell: false,
+      allowMcp: false,
     })
   })
 

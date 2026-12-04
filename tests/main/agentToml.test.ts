@@ -210,3 +210,19 @@ describe('allow_shell', () => {
     expect(parseAgentToml('debug', text).allowShell).toBe(true)
   })
 })
+
+describe('allow_mcp', () => {
+  test('defaults to false when agent.toml does not mention it', () => {
+    expect(parseAgentToml('debug', VALID).allowMcp).toBe(false)
+  })
+
+  test('reads allow_mcp = true and writes it back', () => {
+    const cfg = parseAgentToml('debug', `${VALID}allow_mcp = true\n`)
+    expect(cfg.allowMcp).toBe(true)
+    expect(serializeAgentToml(cfg)).toContain('allow_mcp = true')
+  })
+
+  test('rejects an allow_mcp that is not a boolean', () => {
+    expect(() => parseAgentToml('debug', `${VALID}allow_mcp = "yes"\n`)).toThrow(/allow_mcp/)
+  })
+})

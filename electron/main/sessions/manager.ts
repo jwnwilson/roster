@@ -581,6 +581,7 @@ export class SessionManager {
         // that may run tools unasked could write its way past the plan.
         ...(agent.autoApprove && options.planMode !== true ? { autoApprove: true } : {}),
         ...(agent.allowShell && options.planMode !== true ? { allowShell: true } : {}),
+        ...(agent.allowMcp && options.planMode !== true ? { allowMcp: true } : {}),
         ...(inProcessMcpServers ? { inProcessMcpServers } : {}),
         ...(builtinTools ? { builtinTools } : {}),
         onApproval: (event) => this.raiseApproval(sessionId, run, event),

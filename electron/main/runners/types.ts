@@ -150,6 +150,11 @@ export interface StartOptions {
    * from the agent's `allow_shell`; ignored when `autoApprove` is on.
    */
   allowShell?: boolean
+  /**
+   * Run MCP tools without the approval banner, and built-in tools still ask.
+   * Set from the agent's `allow_mcp`; ignored when `autoApprove` is on.
+   */
+  allowMcp?: boolean
   /** Resume the CLI's own session rather than starting fresh. */
   resumeFrom?: string
   /** Resume, but branch into a new session — the handoff primitive. */

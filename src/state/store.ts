@@ -70,6 +70,8 @@ export interface Draft {
   autoApprove: boolean
   /** Run shell commands without the approval banner. */
   allowShell: boolean
+  /** Run MCP tools without the approval banner. */
+  allowMcp: boolean
 }
 
 export interface RosterState {
@@ -508,6 +510,7 @@ export const useRoster = create<RosterState>((set, get) => ({
         defaultProjectId: agent.defaultProjectId ?? null,
         autoApprove: agent.autoApprove === true,
         allowShell: agent.allowShell === true,
+        allowMcp: agent.allowMcp === true,
       },
     })
   },

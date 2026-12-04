@@ -512,7 +512,7 @@ export function AutoApproveField({ on, onToggle, supported }: AutoApproveFieldPr
     return (
       <Field label="Permissions">
         <p className="m-0 text-md text-dim">
-          Only Claude Code agents have an approval banner to skip. This harness asks nothing.
+          Only Claude Code and Pi agents have an approval banner to skip. This harness asks nothing.
         </p>
       </Field>
     )
@@ -569,6 +569,48 @@ export function ShellField({ on, onToggle, supported, autoApproveOn }: ShellFiel
           {autoApproveOn
             ? 'Already on: "Run tools without asking" covers shell commands.'
             : 'Only shell commands run without the banner. File edits and other tools still ask.'}
+        </p>
+      </div>
+    </Field>
+  )
+}
+
+interface McpFieldProps {
+  on: boolean
+  onToggle: () => void
+  supported: boolean
+  /** Run tools without asking is on, which already covers MCP tools. */
+  autoApproveOn: boolean
+}
+
+/**
+ * Lets every MCP tool run without the banner while built-in tools still ask.
+ * Redundant when every tool already runs without asking.
+ */
+export function McpField({ on, onToggle, supported, autoApproveOn }: McpFieldProps) {
+  if (!supported) {
+    return (
+      <Field label="MCP tools">
+        <p className="m-0 text-md text-dim">
+          This harness has no approval banner, so there is nothing to skip for MCP tools.
+        </p>
+      </Field>
+    )
+  }
+  return (
+    <Field label="MCP tools">
+      <div className="flex flex-col gap-[8px]">
+        <div className="flex">
+          <ToggleChip
+            label="Run MCP tools without asking"
+            on={on || autoApproveOn}
+            onToggle={autoApproveOn ? () => {} : onToggle}
+          />
+        </div>
+        <p className="m-0 text-md text-dim">
+          {autoApproveOn
+            ? 'Already on: "Run tools without asking" covers MCP tools.'
+            : 'Every MCP server tool runs without the banner. Built-in tools such as edits still ask.'}
         </p>
       </div>
     </Field>

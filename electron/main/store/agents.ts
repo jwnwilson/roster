@@ -31,6 +31,8 @@ export interface NewAgentInput {
   autoApprove?: boolean
   /** Run shell commands without the approval banner. Omitted means off. */
   allowShell?: boolean
+  /** Run MCP tools without the approval banner. Omitted means off. */
+  allowMcp?: boolean
 }
 
 /** Agent ids double as directory names, so they must be filesystem-safe. */
@@ -176,6 +178,7 @@ export class AgentStore {
       hidden: false,
       autoApprove: input.autoApprove !== false,
       allowShell: input.allowShell === true,
+      allowMcp: input.allowMcp === true,
       defaultProjectId: input.defaultProjectId ?? null,
     }
 
@@ -226,6 +229,7 @@ export class AgentStore {
       ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
       ...(patch.autoApprove !== undefined ? { autoApprove: patch.autoApprove } : {}),
       ...(patch.allowShell !== undefined ? { allowShell: patch.allowShell } : {}),
+      ...(patch.allowMcp !== undefined ? { allowMcp: patch.allowMcp } : {}),
       // Null is a value here, not an omission: it is how the default is cleared.
       ...(patch.defaultProjectId !== undefined
         ? { defaultProjectId: patch.defaultProjectId }
@@ -300,6 +304,7 @@ export class AgentStore {
       hidden: config.hidden,
       autoApprove: config.autoApprove,
       allowShell: config.allowShell,
+      allowMcp: config.allowMcp,
       defaultProjectId: config.defaultProjectId,
       ...(config.custom ? { custom: config.custom } : {}),
       status: unusable ? 'error' : 'idle',
@@ -361,6 +366,7 @@ function brokenAgent(id: string, detail: string): Agent {
     hidden: false,
     autoApprove: false,
     allowShell: false,
+    allowMcp: false,
     defaultProjectId: null,
     status: 'error',
     statusDetail: detail,

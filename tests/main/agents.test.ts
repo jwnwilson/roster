@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import type { RunnerStatus } from '@shared/types'
 import { AgentStore, withCwdLine } from '@main/store/agents'
+import { agentTomlPath } from '@main/store/paths'
 
 let home: string
 
@@ -802,5 +803,26 @@ describe('AgentStore — auto approve', () => {
     expect(await readFile(join(home, 'agents', 'debug', 'agent.toml'), 'utf8')).toContain(
       'auto_approve = true',
     )
+  })
+})
+
+describe('allowMcp', () => {
+  test('is off for a new agent unless asked for, and writes allow_mcp back', async () => {
+    const store = new AgentStore(statusMap(READY))
+    await store.load()
+
+    const created = await store.create({
+      name: 'Mcp Agent',
+      runner: 'claude',
+      model: 'claude-opus-5',
+      systemPrompt: '',
+      skills: [],
+      cwd: '/tmp',
+    })
+    expect(created.allowMcp).toBe(false)
+
+    const updated = await store.update(created.id, { allowMcp: true })
+    expect(updated.allowMcp).toBe(true)
+    expect(await readFile(agentTomlPath(created.id), 'utf8')).toContain('allow_mcp = true')
   })
 })

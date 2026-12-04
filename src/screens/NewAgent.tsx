@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { ModelInfo } from '@shared/types'
+import { hasApprovalBanner } from '@shared/approvals'
 import {
   AutoApproveField,
   ShellField,
+  McpField,
   ChipField,
   DefaultProjectField,
   HarnessModelPicker,
@@ -56,6 +58,7 @@ export function NewAgent() {
   const [defaultProjectId, setDefaultProjectId] = useState<string | null>(null)
   const [autoApprove, setAutoApprove] = useState(true)
   const [allowShell, setAllowShell] = useState(false)
+  const [allowMcp, setAllowMcp] = useState(false)
   // Every configured server starts on, and each can be switched off before the
   // agent is created. Skills are reset to all-on each time the form opens, so
   // picks left over from an earlier form do not carry over.
@@ -107,8 +110,11 @@ export function NewAgent() {
         // Sent even when null: "no default" is an answer, and the agent.toml
         // writer omits the key rather than writing an empty one.
         defaultProjectId,
-        autoApprove,
-        allowShell,
+        // The switches are only shown for Claude, so only Claude may save them:
+        // a value saved for another runner would apply if the runner changed later.
+        autoApprove: hasApprovalBanner(newRunner) && autoApprove,
+        allowShell: hasApprovalBanner(newRunner) && allowShell,
+        allowMcp: hasApprovalBanner(newRunner) && allowMcp,
         // Omitted means the default workspace, which the main process fills in.
         ...(cwd !== null ? { cwd } : {}),
       })
@@ -161,13 +167,20 @@ export function NewAgent() {
         <AutoApproveField
           on={autoApprove}
           onToggle={() => setAutoApprove((on) => !on)}
-          supported={newRunner === 'claude'}
+          supported={hasApprovalBanner(newRunner)}
         />
 
         <ShellField
           on={allowShell}
           onToggle={() => setAllowShell((on) => !on)}
-          supported={newRunner === 'claude'}
+          supported={hasApprovalBanner(newRunner)}
+          autoApproveOn={autoApprove}
+        />
+
+        <McpField
+          on={allowMcp}
+          onToggle={() => setAllowMcp((on) => !on)}
+          supported={hasApprovalBanner(newRunner)}
           autoApproveOn={autoApprove}
         />
 
