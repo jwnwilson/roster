@@ -30,7 +30,7 @@ vi.mock('@main/runners/handoffTool', () => ({
 const { openDatabase } = await import('@main/db')
 const { SessionStore } = await import('@main/store/sessions')
 const { UsageStore } = await import('@main/store/usage')
-const { SessionManager, MAX_HANDOFF_DEPTH } = await import('@main/sessions/manager')
+const { SessionManager, MAX_HANDOFF_DEPTH, MAX_AGENT_MESSAGE_HOPS } = await import('@main/sessions/manager')
 
 let home: string
 let manager: InstanceType<typeof SessionManager>
@@ -1379,5 +1379,122 @@ describe('SessionManager — allow for this session', () => {
 
   test('ignores an approval it does not know', () => {
     expect(() => manager.allowForSession('nope', 'nope')).not.toThrow()
+  })
+})
+
+describe('SessionManager.messageSession', () => {
+  test('delivers the text into the recipient session and runs its turn', async () => {
+    runnerStub.run.mockImplementation(streamOf([]))
+    const from = manager.create('debugging', 'Leak')
+    const to = manager.create('review', 'PR #482')
+
+    const result = manager.messageSession({
+      fromAgentId: 'debugging',
+      fromSessionId: from.id,
+      toSessionId: to.id,
+      text: 'Fix is in, can you review?',
+    })
+
+    expect(result).toMatchObject({ ok: true, recipient: 'Review Agent · PR #482' })
+    await vi.waitFor(() =>
+      expect(runnerStub.run).toHaveBeenCalledWith(
+        expect.stringContaining('Fix is in, can you review?'),
+        expect.anything(),
+      ),
+    )
+    // The prompt names the sender and the session to reply to.
+    const [prompt] = runnerStub.run.mock.calls[0] ?? []
+    expect(prompt).toContain(from.id)
+  })
+
+  test('records the message in the recipient transcript under the sender', async () => {
+    runnerStub.run.mockImplementation(streamOf([]))
+    const from = manager.create('debugging', 'Leak')
+    const to = manager.create('review', 'PR #482')
+
+    manager.messageSession({
+      fromAgentId: 'debugging',
+      fromSessionId: from.id,
+      toSessionId: to.id,
+      text: 'Ready?',
+    })
+
+    await vi.waitFor(() => expect(runnerStub.run).toHaveBeenCalled())
+    const carried = sessions
+      .messages(to.id)
+      .find((m) => m.kind === 'text' && m.text.includes('Ready?'))
+    expect(carried).toMatchObject({ role: 'user', who: 'Debugging Agent · Leak' })
+  })
+
+  test('refuses a session that does not exist', () => {
+    const from = manager.create('debugging', 'Leak')
+
+    const result = manager.messageSession({
+      fromAgentId: 'debugging',
+      fromSessionId: from.id,
+      toSessionId: 'ghost',
+      text: 'Hi',
+    })
+
+    expect(result).toMatchObject({ ok: false })
+    expect((result as { reason: string }).reason).toContain('No session')
+  })
+
+  test('refuses to message the sender’s own session', () => {
+    const from = manager.create('debugging', 'Leak')
+
+    const result = manager.messageSession({
+      fromAgentId: 'debugging',
+      fromSessionId: from.id,
+      toSessionId: from.id,
+      text: 'Hi me',
+    })
+
+    expect(result).toMatchObject({ ok: false })
+  })
+
+  test('refuses an archived session', () => {
+    const from = manager.create('debugging', 'Leak')
+    const to = manager.create('review', 'Old PR')
+    sessions.setArchived(to.id, true)
+
+    const result = manager.messageSession({
+      fromAgentId: 'debugging',
+      fromSessionId: from.id,
+      toSessionId: to.id,
+      text: 'Hello?',
+    })
+
+    expect(result).toMatchObject({ ok: false })
+  })
+
+  test('stops agents bouncing messages back and forth without a person', async () => {
+    runnerStub.run.mockImplementation(streamOf([]))
+    const a = manager.create('debugging', 'A')
+    const b = manager.create('review', 'B')
+
+    // Each delivery starts the recipient's turn one hop further on than the
+    // sender's own turn, so a ping-pong runs out after a fixed number of hops
+    // no matter how many times it is answered. Past the limit the send is
+    // refused and nothing is delivered.
+    let delivered = 0
+    let refusal: string | null = null
+    for (let i = 0; i < MAX_AGENT_MESSAGE_HOPS + 2 && refusal === null; i += 1) {
+      const from = i % 2 === 0 ? a : b
+      const to = i % 2 === 0 ? b : a
+      await vi.waitFor(() => expect(manager.isStreaming(to.id)).toBe(false))
+      const result = manager.messageSession({
+        fromAgentId: from.agentId,
+        fromSessionId: from.id,
+        toSessionId: to.id,
+        text: `ping ${i}`,
+      })
+      if (result.ok) delivered += 1
+      else refusal = result.reason
+      await vi.waitFor(() => expect(manager.isStreaming(to.id)).toBe(false))
+    }
+
+    expect(delivered).toBe(MAX_AGENT_MESSAGE_HOPS)
+    expect(refusal).toContain('person')
   })
 })

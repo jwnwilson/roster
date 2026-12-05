@@ -305,6 +305,7 @@ describe('which of Roster’s tools a Codex agent gets', () => {
       'open_session',
       'rename_session',
       'request_user_decision',
+      'send_message',
       'test_local_desktop',
     ])
   })

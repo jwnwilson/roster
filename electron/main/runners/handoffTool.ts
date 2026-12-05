@@ -37,6 +37,17 @@ export interface RosterTools {
    * session, so an agent cannot rename another one.
    */
   renameSession(name: string): string | null
+  /**
+   * Delivers a message into another live session, from the caller's own.
+   *
+   * Refusals come back as a reason the sender can read rather than a throw:
+   * an agent that asked for a session which is gone needs to be told so, and
+   * should not be left guessing whether the text arrived.
+   */
+  messageSession(input: {
+    toSessionId: string
+    text: string
+  }): { ok: true; recipient: string; queued: boolean } | { ok: false; reason: string }
 }
 
 /**
@@ -54,7 +65,13 @@ export const ROSTER_TOOL_NAMES = [
   'mcp__roster__close_session',
   'mcp__roster__request_user_decision',
   'mcp__roster__rename_session',
+  'mcp__roster__send_message',
 ] as const
+
+export const SEND_MESSAGE_SCHEMA = {
+  session_id: z.string().describe('The id of the session to message.'),
+  text: z.string().min(1).describe('What to say. The recipient reads it as written.'),
+}
 
 export const OPEN_SESSION_SCHEMA = {
   agent_id: z.string().describe('The id of the agent to hand work to.'),
@@ -279,6 +296,27 @@ export function buildRosterTools(
     },
   )
 
+    const sendMessage = tool(
+    'send_message',
+    'Send a message into another agent\'s session, so you can work with that agent directly. ' +
+      'The message lands in that session as a note from you, with your session id, and starts its ' +
+      'next turn (or waits behind its current one). To reply, send to the session id in the message. ' +
+      'Use list_agents or a session id you were given; you cannot message your own session.',
+    SEND_MESSAGE_SCHEMA,
+    async (args: { session_id: string; text: string }) => {
+      const result = tools.messageSession({ toSessionId: args.session_id, text: args.text })
+      if (!result.ok) {
+        return { content: [{ type: 'text' as const, text: result.reason }], isError: true }
+      }
+      const queued = result.queued
+        ? ' It is busy, so the message is queued behind its current turn.'
+        : ''
+      return {
+        content: [{ type: 'text' as const, text: `Sent to ${result.recipient}.${queued}` }],
+      }
+    },
+  )
+
   const testLocalDesktop = tool(
     'test_local_desktop',
     'Test keyboard control on the Mac running Roster. Asks the user to confirm in the app, opens a disposable Roster window, types a fixed test phrase using native events, and returns verified text and a screenshot of only that window. Cannot control other apps or a remote laptop. Requires macOS Accessibility permission configured in Desktop.',
@@ -296,7 +334,15 @@ export function buildRosterTools(
       }
     },
   )
-  return [testLocalDesktop, listAgents, openSession, closeSession, requestUserDecision, renameSession]
+  return [
+    testLocalDesktop,
+    listAgents,
+    openSession,
+    closeSession,
+    requestUserDecision,
+    renameSession,
+    sendMessage,
+  ]
 }
 
 function firstLine(prompt: string): string {
