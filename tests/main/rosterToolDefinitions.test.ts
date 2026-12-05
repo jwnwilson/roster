@@ -351,6 +351,16 @@ describe('handing work to another agent', () => {
     expect(result).toContain('isError')
   })
 
+  test('returns the new session id, so the caller can message it', async () => {
+    const set = rosterOnly({
+      openSession: () => ({ sessionId: 'child-42', label: 'Review · Fix', started: true }),
+    })
+
+    const result = await call('open_session', { agent_id: 'me', title: 'Fix', brief: 'B' }, set)
+
+    expect(result).toContain('child-42')
+  })
+
   test('says plainly when the session was opened but nothing started it', async () => {
     const set = rosterOnly({
       openSession: () => ({ sessionId: 's', label: 'Me · Fix', started: false }),

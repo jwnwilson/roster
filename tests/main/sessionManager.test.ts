@@ -916,7 +916,10 @@ describe('SessionManager.handOff', () => {
     // The whole point of a handoff: the other agent picks the work up on its
     // own. Opening a session and leaving it idle is a note nobody reads.
     await vi.waitFor(() =>
-      expect(runnerStub.run).toHaveBeenCalledWith('Review the fix.', expect.anything()),
+      expect(runnerStub.run).toHaveBeenCalledWith(
+        expect.stringContaining('Review the fix.'),
+        expect.anything(),
+      ),
     )
   })
 
@@ -933,6 +936,27 @@ describe('SessionManager.handOff', () => {
     })
 
     expect(started).toBe(true)
+  })
+
+  test('the child is told who opened it and its own id, so it can reply', async () => {
+    runnerStub.run.mockImplementation(streamOf([]))
+    const from = manager.create('debugging', 'Leak')
+
+    const { session } = manager.handOff({
+      fromAgentId: 'debugging',
+      fromSessionId: from.id,
+      toAgentId: 'review',
+      title: 'PR #482',
+      brief: 'Review the fix.',
+    })
+
+    await vi.waitFor(() => expect(runnerStub.run).toHaveBeenCalled())
+
+    const prompt = runnerStub.run.mock.calls[0]?.[0] as string
+    expect(prompt).toContain('Review the fix.')
+    expect(prompt).toContain(`session ${from.id}`)
+    expect(prompt).toContain(`Your session id is ${session.id}`)
+    expect(prompt).toContain(`send_message with session_id ${from.id}`)
   })
 
   test('the brief is not printed twice in the receiving transcript', async () => {
