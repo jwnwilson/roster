@@ -358,8 +358,16 @@ export class SessionManager {
     // The brief travels as the prompt, not only as the spawn message: the
     // runner is handed exactly one string, so anything not in there is not
     // in the conversation. `recordPrompt` keeps the spawn the single copy.
+    // The prompt also names the session that opened this one and this
+    // session's own id, so the receiving agent can reply with send_message.
+    // The transcript keeps only the brief; the header is for the model.
+    const prompt =
+      `You were opened by ${from?.name ?? 'another agent'} (session ${input.fromSessionId}). ` +
+      `Your session id is ${session.id}. ` +
+      `To reply, call send_message with session_id ${input.fromSessionId}.\n\n${input.brief}`
+
     const started = this.handoffDepth(session.id) <= MAX_HANDOFF_DEPTH
-    if (started) this.enqueue(session.id, input.brief, { recordPrompt: false })
+    if (started) this.enqueue(session.id, prompt, { recordPrompt: false })
 
     return { session, label: toLabel, started }
   }

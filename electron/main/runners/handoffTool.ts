@@ -185,7 +185,7 @@ export function buildRosterTools(
         }
       }
 
-      const { label, started } = tools.openSession({
+      const { sessionId, label, started } = tools.openSession({
         toAgentId: args.agent_id,
         title: args.title,
         brief: args.brief,
@@ -199,8 +199,9 @@ export function buildRosterTools(
           {
             type: 'text' as const,
             text: started
-              ? `Opened "${label}" and it is working on the brief now.`
-              : `Opened "${label}", but too many handoffs deep to start it automatically. ` +
+              ? `Opened "${label}" (session ${sessionId}) and it is working on the brief now. ` +
+                `To message it, use send_message with session_id ${sessionId}.`
+              : `Opened "${label}" (session ${sessionId}), but too many handoffs deep to start it automatically. ` +
                 'It is on the roster with the brief, waiting for a person to send it.',
           },
         ],
