@@ -588,4 +588,20 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE projects ADD COLUMN default_agent_id TEXT;
   `,
+  // 28 — the progress sweep is on by default. Every install gets one check on
+  // its tasks in progress or in review, every five minutes, to the tech lead's
+  // schedules. It is added only when no sweep exists at all, so a database
+  // that already has one, or had one cancelled, is left as it is. The first
+  // run is five minutes out, so an upgrade does not prompt every task at once.
+  `
+  INSERT INTO schedules (id, agent_id, origin_session_id, target, session_id, message,
+                         interval_minutes, next_run_at, status, check_sessions, created_at)
+  SELECT 'default-progress-sweep', 'tech-lead', 'system', 'agents_with_active_tasks', NULL,
+         'Progress check on your active tasks. For each task listed below, make progress if you can: continue the work. If you are blocked, leave a comment with the blocker or the next step, and update the status. Do not approve or merge anything in review.',
+         5,
+         CAST(strftime('%s', 'now') AS INTEGER) * 1000 + 300000,
+         'active', '{}',
+         CAST(strftime('%s', 'now') AS INTEGER) * 1000
+   WHERE NOT EXISTS (SELECT 1 FROM schedules WHERE target = 'agents_with_active_tasks');
+  `,
 ]
