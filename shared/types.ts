@@ -420,6 +420,11 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number]
 export interface Project {
   id: string
   name: string
+  /**
+   * The agent that takes this project's tasks when they have no owner: the
+   * board sweep opens its session. Null when none is chosen.
+   */
+  defaultAgentId: string | null
   /** One of PROJECT_COLORS; drawn as the dot beside the name. */
   color: string
   description: string

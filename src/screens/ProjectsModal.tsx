@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/shallow'
-import type { Project } from '@shared/types'
+import type { Agent, Project } from '@shared/types'
 import { PROJECT_COLORS } from '@shared/tasks'
-import { Modal, Segmented, TextInput } from '@/components/primitives'
+import { Field, Modal, Segmented, Select, TextInput } from '@/components/primitives'
 import { messageFor } from '@/lib/errors'
 import { relativeTime } from '@/state/format'
 import { ALL_PROJECTS, activeProjects, archivedProjects, useRoster } from '@/state/store'
@@ -13,9 +13,26 @@ interface Draft {
   name: string
   color: string
   description: string
+  /** The default agent's id, or '' for none. A select can only hold a string. */
+  defaultAgentId: string
 }
 
-const BLANK: Draft = { name: '', color: PROJECT_COLORS[0] as string, description: '' }
+const BLANK: Draft = {
+  name: '',
+  color: PROJECT_COLORS[0] as string,
+  description: '',
+  defaultAgentId: '',
+}
+
+/** What the draft means as a saved value: '' is no agent, which is null. */
+function toFields(draft: Draft): Pick<Project, 'name' | 'color' | 'description' | 'defaultAgentId'> {
+  return {
+    name: draft.name,
+    color: draft.color,
+    description: draft.description,
+    defaultAgentId: draft.defaultAgentId === '' ? null : draft.defaultAgentId,
+  }
+}
 
 /**
  * Rows per page. Chosen so a full page still fits inside the card's floor
@@ -47,6 +64,9 @@ export function ProjectsModal() {
   const active = useRoster(useShallow(activeProjects))
   const archived = useRoster(useShallow(archivedProjects))
   const tasks = useRoster(useShallow((s) => s.tasks))
+  // Hidden agents are still assignable, but they are not offered as a
+  // project's default: a default should be one people see and choose.
+  const agents = useRoster(useShallow((s) => s.agents.filter((agent) => !agent.hidden)))
   const close = () => useRoster.getState().setProjectsOpen(false)
 
   const [tab, setTab] = useState<ProjectsTab>('active')
@@ -81,7 +101,7 @@ export function ProjectsModal() {
   async function save(id: string): Promise<void> {
     setError(null)
     try {
-      await window.roster.projects.update(id, draft)
+      await window.roster.projects.update(id, toFields(draft))
       await reload()
       setEditing(null)
     } catch (cause) {
@@ -92,7 +112,7 @@ export function ProjectsModal() {
   async function create(): Promise<void> {
     setError(null)
     try {
-      await window.roster.projects.create(draft)
+      await window.roster.projects.create(toFields(draft))
       await reload()
       setCreating(false)
       setDraft(BLANK)
@@ -141,6 +161,7 @@ export function ProjectsModal() {
       name: project.name,
       color: project.color,
       description: project.description,
+      defaultAgentId: project.defaultAgentId ?? '',
     })
     setEditing(project.id)
   }
@@ -232,6 +253,7 @@ export function ProjectsModal() {
                   <Editor
                     draft={draft}
                     setDraft={setDraft}
+                    agents={agents}
                     onCancel={() => setEditing(null)}
                     onSave={() => void save(project.id)}
                     saveLabel="Save"
@@ -262,6 +284,7 @@ export function ProjectsModal() {
                 <Editor
                   draft={draft}
                   setDraft={setDraft}
+                  agents={agents}
                   onCancel={() => {
                     setCreating(false)
                     setDraft(BLANK)
@@ -425,12 +448,13 @@ function SecondaryButton({
 interface EditorProps {
   draft: Draft
   setDraft: (draft: Draft) => void
+  agents: readonly Agent[]
   onCancel: () => void
   onSave: () => void
   saveLabel: string
 }
 
-function Editor({ draft, setDraft, onCancel, onSave, saveLabel }: EditorProps) {
+function Editor({ draft, setDraft, agents, onCancel, onSave, saveLabel }: EditorProps) {
   return (
     <>
       <TextInput
@@ -448,6 +472,21 @@ function Editor({ draft, setDraft, onCancel, onSave, saveLabel }: EditorProps) {
         onChange={(e) => setDraft({ ...draft, description: e.target.value })}
         className="w-full resize-y rounded-pill border border-line-card bg-card px-[10px] py-[8px] font-ui text-md leading-[1.5] text-ink-2 outline-none focus:border-accent-line focus:bg-accent-surface-2"
       />
+
+      <Field
+        label="Default agent"
+        caption="Takes this project’s tasks when they have no owner. The board sweep opens its session."
+      >
+        <Select<string>
+          ariaLabel="Default agent"
+          value={draft.defaultAgentId}
+          onChange={(defaultAgentId) => setDraft({ ...draft, defaultAgentId })}
+          options={[
+            { value: '', label: 'No default agent' },
+            ...agents.map((agent) => ({ value: agent.id, label: agent.name })),
+          ]}
+        />
+      </Field>
 
       <div className="flex gap-[6px]">
         {PROJECT_COLORS.map((color) => (

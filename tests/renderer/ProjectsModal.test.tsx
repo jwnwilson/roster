@@ -818,3 +818,99 @@ describe('ProjectsModal — repositories', () => {
     await waitFor(() => expect(reorder).toHaveBeenCalledWith('p1', ['r2', 'r1']))
   })
 })
+
+describe('ProjectsModal — default agent', () => {
+  const AGENTS = [
+    anAgent({ id: 'debugging', name: 'Debugging Agent' }),
+    anAgent({ id: 'tech-lead', name: 'Tech Lead' }),
+    anAgent({ id: 'secret', name: 'Hidden Agent', hidden: true }),
+  ]
+
+  beforeEach(() => {
+    useRoster.setState({ agents: AGENTS })
+  })
+
+  test('the picker offers no agent, then each visible agent, and not hidden ones', async () => {
+    const user = userEvent.setup()
+    render(<ProjectsModal />)
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement)
+    const options = within(screen.getByLabelText('Default agent'))
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+
+    expect(options).toEqual(['No default agent', 'Debugging Agent', 'Tech Lead'])
+  })
+
+  test('Edit shows the project’s current default agent', async () => {
+    const user = userEvent.setup()
+    useRoster.setState({
+      projects: [aProject({ id: 'p1', defaultAgentId: 'tech-lead' }), PROJECTS[1]!],
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement)
+
+    expect(screen.getByLabelText('Default agent')).toHaveValue('tech-lead')
+  })
+
+  test('Save writes the chosen default agent', async () => {
+    const user = userEvent.setup()
+    const api = installRosterApi({
+      projects: { update: vi.fn().mockResolvedValue(PROJECTS[0]) },
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement)
+    await user.selectOptions(screen.getByLabelText('Default agent'), 'debugging')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(api.projects.update).toHaveBeenCalledWith(
+        'p1',
+        expect.objectContaining({ defaultAgentId: 'debugging' }),
+      ),
+    )
+  })
+
+  test('choosing no default agent writes null, not an empty string', async () => {
+    const user = userEvent.setup()
+    useRoster.setState({
+      projects: [aProject({ id: 'p1', defaultAgentId: 'tech-lead' }), PROJECTS[1]!],
+    })
+    const api = installRosterApi({
+      projects: { update: vi.fn().mockResolvedValue(PROJECTS[0]) },
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement)
+    await user.selectOptions(screen.getByLabelText('Default agent'), '')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(api.projects.update).toHaveBeenCalledWith(
+        'p1',
+        expect.objectContaining({ defaultAgentId: null }),
+      ),
+    )
+  })
+
+  test('a new project can be given a default agent when it is created', async () => {
+    const user = userEvent.setup()
+    const api = installRosterApi({
+      projects: { create: vi.fn().mockResolvedValue(aProject({ id: 'p3' })) },
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getByRole('button', { name: '+ New project' }))
+    await user.type(screen.getByLabelText('Project name'), 'New one')
+    await user.selectOptions(screen.getByLabelText('Default agent'), 'tech-lead')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+
+    await waitFor(() =>
+      expect(api.projects.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'New one', defaultAgentId: 'tech-lead' }),
+      ),
+    )
+  })
+})

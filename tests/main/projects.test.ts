@@ -180,3 +180,33 @@ describe('ProjectStore.setArchived', () => {
     expect(projects.findById(project.id)?.archivedAt).toBe(archived.archivedAt)
   })
 })
+
+describe('ProjectStore default agent', () => {
+  test('a new project has no default agent until one is chosen', () => {
+    expect(projects.create({ name: 'p', color: 'a' }).defaultAgentId).toBeNull()
+  })
+
+  test('the default agent is stored and read back', () => {
+    const created = projects.create({ name: 'p', color: 'a' })
+
+    projects.update(created.id, { defaultAgentId: 'tech-lead' })
+
+    expect(projects.findById(created.id)?.defaultAgentId).toBe('tech-lead')
+  })
+
+  test('clearing it returns the project to having none', () => {
+    const created = projects.create({ name: 'p', color: 'a', defaultAgentId: 'tech-lead' })
+
+    projects.update(created.id, { defaultAgentId: null })
+
+    expect(projects.findById(created.id)?.defaultAgentId).toBeNull()
+  })
+
+  test('renaming leaves the default agent alone', () => {
+    const created = projects.create({ name: 'p', color: 'a', defaultAgentId: 'tech-lead' })
+
+    projects.update(created.id, { name: 'renamed' })
+
+    expect(projects.findById(created.id)?.defaultAgentId).toBe('tech-lead')
+  })
+})

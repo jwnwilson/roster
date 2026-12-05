@@ -81,6 +81,7 @@ export function aProject(overrides: Partial<Project> = {}): Project {
     description: 'Close out connection-handling bugs.',
     createdAt: 1_700_000_000_000,
     archivedAt: null,
+    defaultAgentId: null,
     ...overrides,
   }
 }

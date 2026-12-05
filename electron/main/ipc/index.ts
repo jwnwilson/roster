@@ -331,6 +331,11 @@ export async function initStores(): Promise<void> {
     sessions: manager,
     tasks: taskStore,
     agents: agentStore,
+    projects: projectStore,
+    // A session the sweep opens on a task is shown on the board straight away,
+    // as a mention-opened one is.
+    onAttached: (link) =>
+      broadcast(CHANNELS.tasksEvent, { type: 'task-session', taskId: link.taskId, link }),
   })
   scheduler.start()
   manager.testLocalDesktop = async (agentName) => {
@@ -677,12 +682,21 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle(CHANNELS.projectsList, () => requireProjects().findAll())
-  ipcMain.handle(CHANNELS.projectsCreate, (_e, input: NewProjectInput) =>
-    requireProjects().create(input),
-  )
-  ipcMain.handle(CHANNELS.projectsUpdate, (_e, id: string, patch: ProjectPatch) =>
-    requireProjects().update(id, patch),
-  )
+  // A default agent has to be a real one: the sweep would otherwise open
+  // sessions for an id no agent answers to.
+  const requireKnownAgent = (agentId: string | null | undefined): void => {
+    if (agentId && !agentStore.findById(agentId)) {
+      throw new Error(`no agent "${agentId}" to use as the default`)
+    }
+  }
+  ipcMain.handle(CHANNELS.projectsCreate, (_e, input: NewProjectInput) => {
+    requireKnownAgent(input.defaultAgentId)
+    return requireProjects().create(input)
+  })
+  ipcMain.handle(CHANNELS.projectsUpdate, (_e, id: string, patch: ProjectPatch) => {
+    requireKnownAgent(patch.defaultAgentId)
+    return requireProjects().update(id, patch)
+  })
   ipcMain.handle(CHANNELS.projectsSetArchived, (_e, id: string, archived: boolean) => {
     const project = requireProjects().setArchived(id, archived)
     // Archiving takes a project's work off the board and out of every picker,
