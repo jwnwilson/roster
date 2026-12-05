@@ -92,7 +92,7 @@ describe('the default sweep asks the user through request_user_decision', () => 
     db = new Database(':memory:')
     // Everything up to the version before this change: the default sweep is
     // created at its old wording.
-    const BEFORE = MIGRATIONS.length - 1
+    const BEFORE = MIGRATIONS.length - 2
     for (const sql of MIGRATIONS.slice(0, BEFORE)) db.exec(sql)
     db.pragma(`user_version = ${BEFORE}`)
     const messageOf = () =>
@@ -105,5 +105,20 @@ describe('the default sweep asks the user through request_user_decision', () => 
 
     expect(messageOf()).toContain('request_user_decision')
     expect(sweepRows(db).filter((r) => r.id === 'default-progress-sweep')).toHaveLength(1)
+  })
+})
+
+describe('the default sweep asks the user when only they can act', () => {
+  test('its message tells agents to ask, rather than wait, when blocked on the user', () => {
+    db = openDatabase(':memory:')
+    const message = (
+      db.prepare("SELECT message FROM schedules WHERE id = 'default-progress-sweep'").get() as {
+        message: string
+      }
+    ).message
+
+    expect(message).toContain('request_user_decision')
+    expect(message).toContain('testing')
+    expect(message).toContain('Do not wait')
   })
 })

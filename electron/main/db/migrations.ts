@@ -613,4 +613,13 @@ export const MIGRATIONS: readonly string[] = [
      SET message = 'Progress check on your active tasks. For each task listed below, make progress if you can: continue the work. If you are blocked, leave a comment with the blocker or the next step, and update the status. If you need a decision or input from the user to continue, such as sign-off on a review or a choice only they can make, call the request_user_decision tool with a clear question and the options. Do not approve or merge anything in review.'
    WHERE id = 'default-progress-sweep' AND target = 'agents_with_active_tasks';
   `,
+  // 30 — the default progress sweep asks the user whenever only they can act,
+  // including testing the app, and does not wait for them silently. It does
+  // not re-ask while a question is already waiting: a session waiting on the
+  // user is skipped by the sweep, so the question is not repeated each run.
+  `
+  UPDATE schedules
+     SET message = 'Progress check on your active tasks. For each task listed below, make progress if you can: continue the work. If you are blocked on something only the user can do, such as a review that needs their sign-off, a choice only they can make, or testing the app, call the request_user_decision tool with a clear question and the options. Do not wait silently and do not just note the block in a comment. Do not approve or merge anything in review.'
+   WHERE id = 'default-progress-sweep' AND target = 'agents_with_active_tasks';
+  `,
 ]
