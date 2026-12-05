@@ -18,8 +18,15 @@ export interface SchedulerSessions {
   noteSchedule(sessionId: string, note: ScheduleNote): void
   hasSession(sessionId: string): boolean
   isRunning(sessionId: string): boolean
-  /** The session an agent already holds on a task, archived or not. */
-  taskSession(taskId: string, agentId: string): { id: string; archived: boolean } | null
+  /**
+   * The session an agent already holds on a task. `needsYou` is set while it
+   * carries a "needs you" banner: it is waiting on the user, and the sweep
+   * leaves it alone.
+   */
+  taskSession(
+    taskId: string,
+    agentId: string,
+  ): { id: string; archived: boolean; needsYou: boolean } | null
   /** Opens a session on a task for an agent, filed under the task's project. */
   openTaskSession(agentId: string, task: Task): { id: string }
   /** Brings an archived session back, so a task being worked is never left unprompted. */
@@ -147,6 +154,7 @@ export class Scheduler {
     const busy: string[] = []
     const unowned: string[] = []
     const failed: string[] = []
+    const waiting: string[] = []
     let prompted = 0
 
     for (const task of this.deps.tasks.findAll()) {
@@ -155,6 +163,13 @@ export class Scheduler {
       const agentId = this.ownerOf(task)
       if (!agentId) {
         unowned.push(task.id)
+        continue
+      }
+
+      // A session waiting on the user is not prompted and not replaced; the
+      // user answers it first, and the sweep picks the task up afterwards.
+      if (this.deps.sessions.taskSession(task.id, agentId)?.needsYou) {
+        waiting.push(task.id)
         continue
       }
 
@@ -177,6 +192,7 @@ export class Scheduler {
     }
 
     const reported: string[] = []
+    if (waiting.length > 0) reported.push(`waiting on you: ${waiting.join(', ')}`)
     if (busy.length > 0) reported.push(`skipped ${busy.length} busy (${busy.join(', ')})`)
     if (unowned.length > 0) {
       reported.push(`no owner, so not prompted: ${unowned.join(', ')}`)
