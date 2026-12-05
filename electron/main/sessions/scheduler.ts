@@ -1,4 +1,4 @@
-import type { Agent, Task } from '../../../shared/types'
+import type { Agent, Project, Task, TaskSessionLink } from '../../../shared/types'
 import type { Schedule, ScheduleStatus, ScheduleStore } from '../store/schedules'
 import { failedNote, sentNote, skippedNote, type ScheduleNote } from './scheduleNotes'
 
@@ -8,12 +8,8 @@ export const TICK_MS = 15_000
 /** The author a scheduled message is recorded under, so it is not read as the person's own. */
 export const SCHEDULER_AUTHOR = 'Scheduler'
 
-/** The title of the check-in session a board sweep opens for an agent. */
-export const CHECK_SESSION_TITLE = 'Scheduled check'
-
 /** The parts of the session manager the scheduler drives. */
 export interface SchedulerSessions {
-  create(agentId: string, title?: string): { id: string }
   enqueue(
     sessionId: string,
     prompt: string,
@@ -22,6 +18,12 @@ export interface SchedulerSessions {
   noteSchedule(sessionId: string, note: ScheduleNote): void
   hasSession(sessionId: string): boolean
   isRunning(sessionId: string): boolean
+  /** The session an agent already holds on a task, archived or not. */
+  taskSession(taskId: string, agentId: string): { id: string; archived: boolean } | null
+  /** Opens a session on a task for an agent, filed under the task's project. */
+  openTaskSession(agentId: string, task: Task): { id: string }
+  /** Brings an archived session back, so a task being worked is never left unprompted. */
+  restoreSession(sessionId: string): void
 }
 
 export interface SchedulerDeps {
@@ -29,13 +31,15 @@ export interface SchedulerDeps {
   sessions: SchedulerSessions
   tasks: { findAll(): Task[] }
   agents: { findById(id: string): Agent | null }
+  projects: { findById(id: string): Project | null }
+  /** Told when the sweep attaches a new session to a task, so the board can show it. */
+  onAttached?: (link: TaskSessionLink) => void
   now?: () => number
 }
 
 interface Outcome {
   status: ScheduleStatus
   error: string | null
-  checkSessions?: Record<string, string>
 }
 
 const MINUTE = 60_000
@@ -86,7 +90,7 @@ export class Scheduler {
       outcome =
         schedule.target === 'this_session'
           ? this.deliverToSession(schedule, interval !== null)
-          : this.deliverToActiveAgents(schedule)
+          : this.deliverToActiveTasks(schedule, now)
     } catch (cause) {
       outcome = { status: 'active', error: messageOf(cause) }
     }
@@ -100,7 +104,6 @@ export class Scheduler {
       nextRunAt: status === 'active' ? nextRunAt : null,
       status,
       error: outcome.error,
-      ...(outcome.checkSessions ? { checkSessions: outcome.checkSessions } : {}),
     })
 
     // A failure is written where the person will look for it: the session
@@ -132,6 +135,85 @@ export class Scheduler {
   }
 
   /**
+   * The board sweep: every task in progress or in review is prompted in its
+   * own session, so the work moves or the blocker gets written down.
+   *
+   * A task that already has a session is prompted there. A task without one
+   * gets a new session, opened with its owner (see ownerOf). A task with no
+   * owner at all is reported on the schedule rather than guessed at.
+   */
+  private deliverToActiveTasks(schedule: Schedule, now: number): Outcome {
+    const recurring = schedule.intervalMinutes !== null
+    const busy: string[] = []
+    const unowned: string[] = []
+    const failed: string[] = []
+    let prompted = 0
+
+    for (const task of this.deps.tasks.findAll()) {
+      if (task.status !== 'in_progress' && task.status !== 'in_review') continue
+
+      const agentId = this.ownerOf(task)
+      if (!agentId) {
+        unowned.push(task.id)
+        continue
+      }
+
+      // One task's failure must not stop the rest from being prompted.
+      let sessionId: string
+      try {
+        sessionId = this.sessionFor(task, agentId, now)
+      } catch (cause) {
+        failed.push(`${task.id} (${messageOf(cause)})`)
+        continue
+      }
+      if (recurring && this.deps.sessions.isRunning(sessionId)) {
+        busy.push(task.id)
+        this.deps.sessions.noteSchedule(sessionId, skippedNote(schedule, 'the session was still busy'))
+        continue
+      }
+
+      this.deliver(sessionId, schedule, progressPrompt(schedule.message, task))
+      prompted += 1
+    }
+
+    const reported: string[] = []
+    if (busy.length > 0) reported.push(`skipped ${busy.length} busy (${busy.join(', ')})`)
+    if (unowned.length > 0) {
+      reported.push(`no owner, so not prompted: ${unowned.join(', ')}`)
+    }
+    if (failed.length > 0) reported.push(`could not open a session for ${failed.join(', ')}`)
+    return {
+      status: 'active',
+      error: reported.length > 0 ? `prompted ${prompted}; ${reported.join('; ')}` : null,
+    }
+  }
+
+  /**
+   * Who takes a task's session: its assignee, or failing that the default
+   * agent of its project. Null when neither exists or the agent is gone.
+   */
+  private ownerOf(task: Task): string | null {
+    const projectDefault = task.projectId
+      ? this.deps.projects.findById(task.projectId)?.defaultAgentId ?? null
+      : null
+    const candidate = task.assigneeId ?? projectDefault
+    return candidate && this.deps.agents.findById(candidate) ? candidate : null
+  }
+
+  /** The session the owner holds on the task, opened and linked if there is none yet. */
+  private sessionFor(task: Task, agentId: string, now: number): string {
+    const existing = this.deps.sessions.taskSession(task.id, agentId)
+    if (existing) {
+      if (existing.archived) this.deps.sessions.restoreSession(existing.id)
+      return existing.id
+    }
+
+    const opened = this.deps.sessions.openTaskSession(agentId, task)
+    this.deps.onAttached?.({ taskId: task.id, agentId, sessionId: opened.id, createdAt: now })
+    return opened.id
+  }
+
+  /**
    * Hands a message to a session and says so in its transcript.
    *
    * The note carries the text, so the prompt is recorded once — as the note —
@@ -145,56 +227,18 @@ export class Scheduler {
       recordPrompt: false,
     })
   }
-
-  /**
-   * The board sweep: one check-in per agent that holds in-flight work.
-   *
-   * Each agent's check-in session is reused run to run. A repeat that finds
-   * the agent still busy skips that agent rather than queueing behind it.
-   */
-  private deliverToActiveAgents(schedule: Schedule): Outcome {
-    const byAgent = new Map<string, Task[]>()
-    for (const task of this.deps.tasks.findAll()) {
-      if (task.status !== 'in_progress' && task.status !== 'in_review') continue
-      if (!task.assigneeId) continue
-      byAgent.set(task.assigneeId, [...(byAgent.get(task.assigneeId) ?? []), task])
-    }
-
-    const checkSessions = { ...schedule.checkSessions }
-    const recurring = schedule.intervalMinutes !== null
-    const skipped: string[] = []
-
-    for (const [agentId, tasks] of byAgent) {
-      if (!this.deps.agents.findById(agentId)) continue
-
-      let sessionId = checkSessions[agentId]
-      if (!sessionId || !this.deps.sessions.hasSession(sessionId)) {
-        sessionId = this.deps.sessions.create(agentId, CHECK_SESSION_TITLE).id
-        checkSessions[agentId] = sessionId
-      } else if (recurring && this.deps.sessions.isRunning(sessionId)) {
-        this.deps.sessions.noteSchedule(
-          sessionId,
-          skippedNote(schedule, 'the check-in was still running'),
-        )
-        skipped.push(agentId)
-        continue
-      }
-
-      this.deliver(sessionId, schedule, checkInPrompt(schedule.message, tasks))
-    }
-
-    return {
-      status: 'active',
-      error: skipped.length > 0 ? `skipped ${skipped.length} busy agent(s)` : null,
-      checkSessions,
-    }
-  }
 }
 
-/** The message, followed by the work the agent is holding, so it knows what to report on. */
-export function checkInPrompt(message: string, tasks: Task[]): string {
-  const lines = tasks.map((task) => `- ${task.id} ${task.title} [${task.status}]`)
-  return [message, '', 'Your tasks in progress or in review:', ...lines].join('\n')
+/**
+ * What a task's session is asked to do: the sweep's message, then the task,
+ * then what is expected of it in its current column.
+ */
+export function progressPrompt(message: string, task: Task): string {
+  const expectation =
+    task.status === 'in_review'
+      ? 'It is In Review. Check the review and continue useful work. Do not approve or merge: review gates remain in force.'
+      : 'It is In Progress. Make progress if you can: continue the work. If you are blocked, leave a comment with the blocker or the next step, and update the status.'
+  return [message, '', `${task.id} — ${task.title} [${task.status}]`, expectation].join('\n')
 }
 
 function messageOf(cause: unknown): string {

@@ -9,15 +9,17 @@ interface ProjectRow {
   description: string
   created_at: number
   archived_at: number | null
+  default_agent_id: string | null
 }
 
 export interface NewProjectInput {
   name: string
   color: string
   description?: string
+  defaultAgentId?: string | null
 }
 
-export type ProjectPatch = Partial<Pick<Project, 'name' | 'color' | 'description'>>
+export type ProjectPatch = Partial<Pick<Project, 'name' | 'color' | 'description' | 'defaultAgentId'>>
 
 /**
  * SQLite-backed store for projects.
@@ -58,14 +60,22 @@ export class ProjectStore {
       description: input.description ?? '',
       createdAt: Date.now(),
       archivedAt: null,
+      defaultAgentId: input.defaultAgentId ?? null,
     }
 
     this.db
       .prepare(
-        `INSERT INTO projects (id, name, color, description, created_at)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO projects (id, name, color, description, created_at, default_agent_id)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(project.id, project.name, project.color, project.description, project.createdAt)
+      .run(
+        project.id,
+        project.name,
+        project.color,
+        project.description,
+        project.createdAt,
+        project.defaultAgentId,
+      )
 
     return project
   }
@@ -76,8 +86,10 @@ export class ProjectStore {
 
     const next: Project = { ...current, ...patch }
     this.db
-      .prepare('UPDATE projects SET name = ?, color = ?, description = ? WHERE id = ?')
-      .run(next.name, next.color, next.description, id)
+      .prepare(
+        'UPDATE projects SET name = ?, color = ?, description = ?, default_agent_id = ? WHERE id = ?',
+      )
+      .run(next.name, next.color, next.description, next.defaultAgentId, id)
 
     return next
   }
@@ -127,5 +139,6 @@ function toProject(row: ProjectRow): Project {
     description: row.description,
     createdAt: row.created_at,
     archivedAt: row.archived_at,
+    defaultAgentId: row.default_agent_id,
   }
 }

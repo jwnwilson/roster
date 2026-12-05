@@ -89,6 +89,7 @@ function rig(): Rig {
     sessions: manager,
     tasks,
     agents: agentStore,
+    projects: { findById: () => null },
   })
   return { sessions, tasks, schedules, manager, scheduler, close: () => db.close() }
 }
@@ -208,16 +209,16 @@ describe('a schedule that runs', () => {
     ;(r.manager as unknown as { active: Map<string, unknown> }).active.delete(session.id)
   })
 
-  test('a board sweep writes a sent row into each agent’s check-in session', async () => {
+  test('a board sweep opens a session for a task with none, and writes the sent row there', async () => {
     runnerStub.run.mockImplementation(streamOf([{ kind: 'text', delta: 'ack' }]))
-    r.tasks.create({ title: 'Build the scheduler', status: 'in_progress', assigneeId: 'dev' })
+    const task = r.tasks.create({ title: 'Build the scheduler', status: 'in_progress', assigneeId: 'dev' })
     const origin = r.manager.create('rev', 'tech lead')
     r.schedules.create({
       agentId: 'rev',
       originSessionId: origin.id,
       target: 'agents_with_active_tasks',
       sessionId: null,
-      message: 'Report status.',
+      message: 'Make progress.',
       intervalMinutes: 5,
       nextRunAt: Date.now() - 1,
     })
@@ -225,11 +226,11 @@ describe('a schedule that runs', () => {
     r.scheduler.tick()
     await settle()
 
-    const checkIn = r.schedules.listActiveByAgent('rev')[0]!.checkSessions['dev']!
-    const rows = schedulesIn(r, checkIn)
+    const opened = r.sessions.findByTask(task.id, 'dev')
+    expect(opened).not.toBeNull()
+    const rows = schedulesIn(r, opened!.id)
     expect(rows.map((m) => m.event)).toEqual(['sent'])
     expect(rows[0]!.text).toContain('Build the scheduler')
-    // The sweep is not shown in the tech lead's own transcript as a row of its own.
     expect(schedulesIn(r, origin.id)).toEqual([])
   })
 

@@ -50,6 +50,7 @@ const ACTIVE = {
   description: '',
   createdAt: 1,
   archivedAt: null,
+  defaultAgentId: null,
 }
 
 const ARCHIVED = { ...ACTIVE, id: 'proj-old', archivedAt: 2 }

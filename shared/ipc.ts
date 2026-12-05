@@ -338,9 +338,10 @@ export interface NewProjectInput {
   name: string
   color: string
   description?: string
+  defaultAgentId?: string | null
 }
 
-export type ProjectPatch = Partial<Pick<Project, 'name' | 'color' | 'description'>>
+export type ProjectPatch = Partial<Pick<Project, 'name' | 'color' | 'description' | 'defaultAgentId'>>
 
 export interface NewProjectRepoInput {
   projectId: string

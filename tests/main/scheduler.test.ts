@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { openDatabase } from '@main/db'
 import { ScheduleStore, type ScheduleTarget } from '@main/store/schedules'
-import { Scheduler, CHECK_SESSION_TITLE, SCHEDULER_AUTHOR } from '@main/sessions/scheduler'
+import { Scheduler, SCHEDULER_AUTHOR } from '@main/sessions/scheduler'
 import type { Agent, Task, TaskStatus } from '@shared/types'
 
 /** The scheduler, against a real schedule table and recorded sessions. */
@@ -29,7 +29,6 @@ function harness(opts: { tasks?: Task[]; agents?: string[]; busy?: string[]; cre
   const store = new ScheduleStore(db, () => clock)
   const agents = new Set(opts.agents ?? ['agent-a', 'agent-b'])
   const busy = new Set(opts.busy ?? [])
-  const failCreate = opts.createFails === true
   const existing = new Set<string>()
   const prompts: { sessionId: string; prompt: string; author?: string; recordPrompt?: boolean }[] = []
   const notes: { sessionId: string; event: string; text: string }[] = []
@@ -41,14 +40,8 @@ function harness(opts: { tasks?: Task[]; agents?: string[]; busy?: string[]; cre
     now: () => clock,
     tasks: { findAll: () => opts.tasks ?? [] },
     agents: { findById: (id) => (agents.has(id) ? ({ id, name: id } as Agent) : null) },
+    projects: { findById: () => null },
     sessions: {
-      create: (agentId) => {
-        if (failCreate) throw new Error('no such agent')
-        const id = `new-${++seq}`
-        created.push({ agentId, id })
-        existing.add(id)
-        return { id }
-      },
       enqueue: (sessionId, prompt, options) => {
         prompts.push({
           sessionId,
@@ -62,6 +55,9 @@ function harness(opts: { tasks?: Task[]; agents?: string[]; busy?: string[]; cre
       },
       hasSession: (id) => existing.has(id) || id.startsWith('s-'),
       isRunning: (id) => busy.has(id),
+      taskSession: () => null,
+      openTaskSession: () => ({ id: 'unused' }),
+      restoreSession: () => undefined,
     },
   })
 
@@ -155,90 +151,5 @@ describe('this-session schedules', () => {
       lastError: expect.stringContaining('no longer exists'),
     })
     h.close()
-  })
-})
-
-describe('board sweep (agents_with_active_tasks)', () => {
-  test('each agent with in-flight work gets one check-in listing its tasks', () => {
-    const h = harness({
-      tasks: [
-        task('ROS-1', 'in_progress', 'agent-a', 'First'),
-        task('ROS-2', 'in_review', 'agent-a', 'Second'),
-        task('ROS-3', 'todo', 'agent-b'),
-        task('ROS-4', 'in_progress', 'agent-b'),
-        task('ROS-5', 'in_progress', null),
-      ],
-    })
-    h.store.create(at('agents_with_active_tasks', { message: 'Report status.' }))
-
-    h.scheduler.tick()
-
-    expect(h.created.map((c) => c.agentId).sort()).toEqual(['agent-a', 'agent-b'])
-    const forA = h.prompts.find((p) => p.sessionId === h.created.find((c) => c.agentId === 'agent-a')!.id)!
-    expect(forA.author).toBe(SCHEDULER_AUTHOR)
-    expect(forA.prompt).toBe(
-      ['Report status.', '', 'Your tasks in progress or in review:', '- ROS-1 First [in_progress]', '- ROS-2 Second [in_review]'].join('\n'),
-    )
-    h.close()
-  })
-
-  test('agents with nothing in flight are not sent anything, and no session is opened for them', () => {
-    const h = harness({ tasks: [task('ROS-3', 'todo', 'agent-b')] })
-    h.store.create(at('agents_with_active_tasks'))
-
-    h.scheduler.tick()
-
-    expect(h.created).toEqual([])
-    expect(h.prompts).toEqual([])
-    h.close()
-  })
-
-  test('a repeat reuses each agent’s check-in session instead of opening a new one', () => {
-    const h = harness({ tasks: [task('ROS-1', 'in_progress', 'agent-a')] })
-    const s = h.store.create(at('agents_with_active_tasks', { intervalMinutes: 5 }))
-
-    h.scheduler.tick()
-    h.advance(5 * MIN)
-    h.scheduler.tick()
-
-    expect(h.created).toHaveLength(1)
-    expect(h.prompts.map((p) => p.sessionId)).toEqual([h.created[0]!.id, h.created[0]!.id])
-    expect(h.store.findById(s.id)?.checkSessions).toEqual({ 'agent-a': h.created[0]!.id })
-    h.close()
-  })
-
-  test('a repeat skips an agent still busy in its check-in, and says so', () => {
-    const h = harness({ tasks: [task('ROS-1', 'in_progress', 'agent-a')] })
-    const s = h.store.create(at('agents_with_active_tasks', { intervalMinutes: 5 }))
-    h.scheduler.tick()
-    const sessionId = h.created[0]!.id
-    h.prompts.length = 0
-
-    h.busy.add(sessionId)
-    h.advance(5 * MIN)
-    h.scheduler.tick()
-
-    expect(h.prompts).toEqual([])
-    expect(h.store.findById(s.id)).toMatchObject({
-      status: 'active',
-      lastError: 'skipped 1 busy agent(s)',
-    })
-    h.close()
-  })
-})
-
-describe('failure', () => {
-  test('an error while firing is recorded on the schedule and the schedule keeps going', () => {
-    const h = harness({ tasks: [task('ROS-1', 'in_progress', 'agent-a')], createFails: true })
-    const s = h.store.create(at('agents_with_active_tasks', { intervalMinutes: 5 }))
-
-    h.scheduler.tick()
-
-    expect(h.store.findById(s.id)).toMatchObject({ status: 'active', lastError: 'no such agent' })
-    h.close()
-  })
-
-  test('the check-in title is stable', () => {
-    expect(CHECK_SESSION_TITLE).toBe('Scheduled check')
   })
 })

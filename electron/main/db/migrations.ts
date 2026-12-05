@@ -582,4 +582,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE usage ADD COLUMN context_window INTEGER;
   `,
+  // 27 — a project may name a default agent. The board sweep opens a task's
+  // session with it when the task has no owner. Nullable: most projects have
+  // none, and an agent deleted later simply stops being offered.
+  `
+  ALTER TABLE projects ADD COLUMN default_agent_id TEXT;
+  `,
 ]

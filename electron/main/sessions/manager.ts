@@ -9,6 +9,7 @@ import type {
   Question,
   ContextUsage,
   Session,
+  Task,
   ToolMessage,
   Usage,
 } from '../../../shared/types'
@@ -1319,6 +1320,30 @@ export class SessionManager {
    */
   isRunning(sessionId: string): boolean {
     return this.active.has(sessionId)
+  }
+
+  /** The session an agent already holds on a task, whether or not it is archived. */
+  taskSession(taskId: string, agentId: string): { id: string; archived: boolean } | null {
+    const session = this.sessions.findByTask(taskId, agentId)
+    return session ? { id: session.id, archived: session.archivedAt !== null } : null
+  }
+
+  /**
+   * Opens a session on a task for an agent, filed under the task's project.
+   * Used by the board sweep when a task has nobody working it yet.
+   */
+  openTaskSession(agentId: string, task: Task): { id: string } {
+    return this.sessions.create({
+      agentId,
+      title: `${task.id} — ${task.title}`,
+      origin: 'you',
+      taskId: task.id,
+      projectId: task.projectId,
+    })
+  }
+
+  restoreSession(sessionId: string): void {
+    this.sessions.setArchived(sessionId, false)
   }
 
   /**
