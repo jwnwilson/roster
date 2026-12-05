@@ -68,6 +68,9 @@ export interface CreateSessionInput {
  * writer, so unlike the file-backed stores this one needs no change
  * subscription — callers know when they have written.
  */
+/** The outcome of linking a session to a task. */
+export type TaskLinkResult = { ok: true } | { ok: false; conflictSessionId: string }
+
 export class SessionStore {
   constructor(private readonly db: Db) {}
 
@@ -286,6 +289,28 @@ export class SessionStore {
   /** No runner survives an app restart, so a persisted running state is stale. */
   recoverInterruptedRuns(): void {
     this.db.prepare("UPDATE sessions SET status = 'done' WHERE status = 'running'").run()
+  }
+
+  /**
+   * Points a session at a task, or clears its link with null.
+   *
+   * A session carries one task. An agent may hold only one session on a task,
+   * which the unique index enforces; that clash is reported as a conflict
+   * naming the session already there, rather than surfacing as a write error.
+   */
+  linkTask(sessionId: string, taskId: string | null): TaskLinkResult {
+    if (taskId !== null) {
+      const holder = this.db
+        .prepare<[string, string, string], { id: string }>(
+          `SELECT id FROM sessions
+            WHERE task_id = ? AND id <> ? AND agent_id = (SELECT agent_id FROM sessions WHERE id = ?)`,
+        )
+        .get(taskId, sessionId, sessionId)
+      if (holder) return { ok: false, conflictSessionId: holder.id }
+    }
+
+    this.db.prepare('UPDATE sessions SET task_id = ? WHERE id = ?').run(taskId, sessionId)
+    return { ok: true }
   }
 
   /**

@@ -1536,6 +1536,38 @@ export class SessionManager {
       comment: (taskId, text) => {
         tasks.comment(taskId, { author: agent.name, tone: 'agent', text })
       },
+      linkCaller: (taskId) => {
+        const displaced = this.sessions.findById(session.id)?.taskId ?? null
+        const previous =
+          this.sessions.linksForTask(taskId).find((link) => link.sessionId !== session.id)
+            ?.sessionId ?? null
+
+        const result = this.sessions.linkTask(session.id, taskId)
+        if (!result.ok) {
+          return {
+            ok: false,
+            reason:
+              `This agent already has session ${result.conflictSessionId} on ${taskId}, ` +
+              'and that one is the session working it.',
+          }
+        }
+
+        return {
+          ok: true,
+          previousSessionId: previous,
+          replacedTaskId: displaced !== taskId ? displaced : null,
+        }
+      },
+      unlinkCaller: () => {
+        const current = this.sessions.findById(session.id)?.taskId ?? null
+        this.sessions.linkTask(session.id, null)
+        return current
+      },
+      linkedSessions: (taskId) =>
+        this.sessions.linksForTask(taskId).map((link) => ({
+          sessionId: link.sessionId,
+          agentName: this.agents.findById(link.agentId)?.name ?? link.agentId,
+        })),
     }
   }
 
