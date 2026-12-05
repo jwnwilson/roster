@@ -8,8 +8,8 @@ import type { Agent, Project, Task, TaskSessionLink, TaskStatus } from '@shared/
  * The board sweep: each active task is prompted in its own session.
  *
  * A task with a session gets its prompt there. A task without one gets a new
- * session, opened with its owner: the assignee if it has one, otherwise the
- * default agent of its project. A task with neither is reported, not guessed at.
+ * session, opened with its owner: the default agent of its project, otherwise
+ * the task's assignee. A task with neither is reported, not guessed at.
  */
 
 const MIN = 60_000
@@ -192,19 +192,30 @@ describe('a task that already has a session', () => {
 })
 
 describe('a task without a session', () => {
-  test('gets a new session with its assignee, linked to the task', () => {
+  test('gets a new session with the project default agent, even when it has an assignee, linked to the task', () => {
     const h = harness({ tasks: [task('ROS-1', 'in_progress', 'dev', PROJECT.id)], projects: [PROJECT] })
     sweep(h)
 
     h.scheduler.tick()
 
     expect(h.sessions).toEqual([
-      expect.objectContaining({ agentId: 'dev', taskId: 'ROS-1' }),
+      expect.objectContaining({ agentId: 'lead', taskId: 'ROS-1' }),
     ])
     expect(h.attached).toEqual([
-      expect.objectContaining({ taskId: 'ROS-1', agentId: 'dev', sessionId: 'new-1' }),
+      expect.objectContaining({ taskId: 'ROS-1', agentId: 'lead', sessionId: 'new-1' }),
     ])
     expect(h.prompts.map((p) => p.sessionId)).toEqual(['new-1'])
+    h.close()
+  })
+
+  test('with no project default, the assignee takes it', () => {
+    const noDefault = { ...PROJECT, defaultAgentId: null }
+    const h = harness({ tasks: [task('ROS-1', 'in_progress', 'dev', noDefault.id)], projects: [noDefault] })
+    sweep(h)
+
+    h.scheduler.tick()
+
+    expect(h.sessions).toEqual([expect.objectContaining({ agentId: 'dev', taskId: 'ROS-1' })])
     h.close()
   })
 

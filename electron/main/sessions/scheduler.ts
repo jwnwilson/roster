@@ -189,14 +189,18 @@ export class Scheduler {
   }
 
   /**
-   * Who takes a task's session: its assignee, or failing that the default
-   * agent of its project. Null when neither exists or the agent is gone.
+   * Who takes a task's session: the default agent of its project, or failing
+   * that the task's assignee. Null when neither exists or the agent is gone.
+   *
+   * The project default comes first, so a project can route its work to one
+   * agent. An assignee who is not that agent keeps any session they already
+   * hold, but the sweep prompts the default agent's session.
    */
   private ownerOf(task: Task): string | null {
     const projectDefault = task.projectId
       ? this.deps.projects.findById(task.projectId)?.defaultAgentId ?? null
       : null
-    const candidate = task.assigneeId ?? projectDefault
+    const candidate = projectDefault ?? task.assigneeId
     return candidate && this.deps.agents.findById(candidate) ? candidate : null
   }
 
