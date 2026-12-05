@@ -604,4 +604,13 @@ export const MIGRATIONS: readonly string[] = [
          CAST(strftime('%s', 'now') AS INTEGER) * 1000
    WHERE NOT EXISTS (SELECT 1 FROM schedules WHERE target = 'agents_with_active_tasks');
   `,
+  // 29 — the default progress sweep can ask the user for input. Its message
+  // now tells the agent to call request_user_decision when only the user can
+  // move the work on, such as a review that needs their sign-off. Only the
+  // default row is rewritten; a sweep the user made or changed is left alone.
+  `
+  UPDATE schedules
+     SET message = 'Progress check on your active tasks. For each task listed below, make progress if you can: continue the work. If you are blocked, leave a comment with the blocker or the next step, and update the status. If you need a decision or input from the user to continue, such as sign-off on a review or a choice only they can make, call the request_user_decision tool with a clear question and the options. Do not approve or merge anything in review.'
+   WHERE id = 'default-progress-sweep' AND target = 'agents_with_active_tasks';
+  `,
 ]
