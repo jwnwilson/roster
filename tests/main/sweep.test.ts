@@ -21,6 +21,8 @@ interface FakeSession {
   taskId: string
   archived: boolean
   running: boolean
+  /** Waiting on the user: the session carries a "needs you" banner. */
+  needsYou?: boolean
 }
 
 function task(
@@ -79,7 +81,7 @@ function harness(opts: {
       isRunning: (id) => sessions.find((s) => s.id === id)?.running ?? false,
       taskSession: (taskId, agentId) => {
         const found = sessions.find((s) => s.taskId === taskId && s.agentId === agentId)
-        return found ? { id: found.id, archived: found.archived } : null
+        return found ? { id: found.id, archived: found.archived, needsYou: found.needsYou === true } : null
       },
       openTaskSession: (agentId, t) => {
         if (opts.openFails) throw new Error('cannot open a session')
@@ -311,5 +313,52 @@ describe('the prompt a task receives', () => {
     const text = progressPrompt('Make progress.', task('ROS-1', 'in_review', 'dev'))
 
     expect(text).toContain('Do not approve or merge')
+  })
+})
+
+describe('a session that needs the user', () => {
+  test('is not prompted, and no new session is opened over it', () => {
+    const h = harness({
+      tasks: [task('ROS-1', 'in_progress', 'dev', PROJECT.id)],
+      projects: [PROJECT],
+      sessions: [{ id: 's-1', agentId: 'lead', taskId: 'ROS-1', archived: false, running: false, needsYou: true }],
+    })
+    const s = sweep(h, 5)
+
+    h.scheduler.tick()
+
+    expect(h.prompts).toEqual([])
+    expect(h.sessions).toHaveLength(1)
+    expect(h.notes).toEqual([])
+    expect(h.store.findById(s.id)?.lastError).toContain('waiting on you: ROS-1')
+    h.close()
+  })
+
+  test('is skipped even when nothing is running in it, as after a restart', () => {
+    const h = harness({
+      tasks: [task('ROS-1', 'in_progress', 'dev', PROJECT.id)],
+      projects: [PROJECT],
+      sessions: [{ id: 's-1', agentId: 'lead', taskId: 'ROS-1', archived: false, running: false, needsYou: true }],
+    })
+    sweep(h)
+
+    h.scheduler.tick()
+
+    expect(h.prompts).toEqual([])
+    h.close()
+  })
+
+  test('other tasks are still prompted in the same sweep', () => {
+    const h = harness({
+      tasks: [task('ROS-1', 'in_progress', 'dev', PROJECT.id), task('ROS-2', 'in_progress', 'dev', PROJECT.id)],
+      projects: [PROJECT],
+      sessions: [{ id: 's-1', agentId: 'lead', taskId: 'ROS-1', archived: false, running: false, needsYou: true }],
+    })
+    sweep(h)
+
+    h.scheduler.tick()
+
+    expect(h.prompts.map((p) => p.sessionId)).toEqual(['new-1'])
+    h.close()
   })
 })

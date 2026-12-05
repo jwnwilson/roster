@@ -1323,9 +1323,18 @@ export class SessionManager {
   }
 
   /** The session an agent already holds on a task, whether or not it is archived. */
-  taskSession(taskId: string, agentId: string): { id: string; archived: boolean } | null {
+  taskSession(
+    taskId: string,
+    agentId: string,
+  ): { id: string; archived: boolean; needsYou: boolean } | null {
     const session = this.sessions.findByTask(taskId, agentId)
-    return session ? { id: session.id, archived: session.archivedAt !== null } : null
+    if (!session) return null
+    return {
+      id: session.id,
+      archived: session.archivedAt !== null,
+      // The same condition the "needs you" banner shows on.
+      needsYou: session.status === 'approval',
+    }
   }
 
   /**
