@@ -10,7 +10,10 @@ import { migrate, openDatabase, type Db } from '@main/db'
  * A sweep someone cancelled therefore stays cancelled.
  */
 
-const SWEEP_MIGRATION = MIGRATIONS.length - 1
+// The migration that creates the default sweep, found by its contents so later migrations do not move it.
+const SWEEP_MIGRATION = MIGRATIONS.findIndex(
+  (sql) => sql.includes("'default-progress-sweep'") && sql.includes('INSERT INTO schedules'),
+)
 
 let db: Db | null = null
 
@@ -81,5 +84,26 @@ describe('the default progress sweep', () => {
 
     expect(row!.next_run_at - row!.created_at).toBeGreaterThanOrEqual(5 * 60_000 - 5_000)
     expect(row!.next_run_at - row!.created_at).toBeLessThanOrEqual(5 * 60_000 + 5_000)
+  })
+})
+
+describe('the default sweep asks the user through request_user_decision', () => {
+  test('a database upgrading to this version updates its default sweep to ask for input', () => {
+    db = new Database(':memory:')
+    // Everything up to the version before this change: the default sweep is
+    // created at its old wording.
+    const BEFORE = MIGRATIONS.length - 1
+    for (const sql of MIGRATIONS.slice(0, BEFORE)) db.exec(sql)
+    db.pragma(`user_version = ${BEFORE}`)
+    const messageOf = () =>
+      (db!.prepare("SELECT message FROM schedules WHERE id = 'default-progress-sweep'").get() as {
+        message: string
+      }).message
+    expect(messageOf()).not.toContain('request_user_decision')
+
+    migrate(db)
+
+    expect(messageOf()).toContain('request_user_decision')
+    expect(sweepRows(db).filter((r) => r.id === 'default-progress-sweep')).toHaveLength(1)
   })
 })
