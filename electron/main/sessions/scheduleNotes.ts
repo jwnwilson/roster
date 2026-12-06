@@ -40,21 +40,17 @@ export function cancelledNote(scheduleId: string): ScheduleNote {
   return { event: 'cancelled', scheduleId, text: 'Cancelled by the agent. It will not run again.' }
 }
 
+/** The message as the agent received it, labelled so it reads as the scheduler's. */
 export function sentNote(schedule: Schedule, prompt: string): ScheduleNote {
   return {
     event: 'sent',
     scheduleId: schedule.id,
-    text: `Run ${schedule.runCount + 1}, sent to the agent:\n\n${prompt}`,
+    text: `${SENT_PREFIX}: ${prompt}`,
   }
 }
 
-export function skippedNote(schedule: Schedule, reason: string): ScheduleNote {
-  return {
-    event: 'skipped',
-    scheduleId: schedule.id,
-    text: `Run ${schedule.runCount + 1} skipped: ${reason}.`,
-  }
-}
+/** The label on every message the scheduler sends into a session. */
+export const SENT_PREFIX = 'Idle checker'
 
 export function failedNote(schedule: Schedule, reason: string): ScheduleNote {
   return {

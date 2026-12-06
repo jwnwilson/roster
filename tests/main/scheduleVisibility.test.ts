@@ -179,6 +179,8 @@ describe('a schedule that runs', () => {
     const rows = schedulesIn(r, session.id)
     expect(rows.map((m) => m.event)).toEqual(['sent'])
     expect(rows[0]!.text).toContain('Check PR #12.')
+    expect(rows[0]!.text.startsWith('Idle checker: ')).toBe(true)
+    expect(rows[0]!.text).not.toMatch(/Run \d/)
 
     const userTurns = r.sessions
       .messages(session.id)
@@ -187,7 +189,7 @@ describe('a schedule that runs', () => {
     expect(runnerStub.run).toHaveBeenCalledTimes(1)
   })
 
-  test('a repeat that finds the session busy is written as skipped, and the agent is not run', () => {
+  test('a repeat that finds the session busy posts nothing, and the agent is not run', () => {
     const session = r.manager.create('dev', 'long turn')
     r.schedules.create({
       agentId: 'dev',
@@ -204,7 +206,7 @@ describe('a schedule that runs', () => {
 
     r.scheduler.tick()
 
-    expect(schedulesIn(r, session.id).map((m) => m.event)).toEqual(['skipped'])
+    expect(schedulesIn(r, session.id)).toEqual([])
     expect(runnerStub.run).not.toHaveBeenCalled()
     ;(r.manager as unknown as { active: Map<string, unknown> }).active.delete(session.id)
   })

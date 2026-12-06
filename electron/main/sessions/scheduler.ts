@@ -1,6 +1,6 @@
 import type { Agent, Project, Task, TaskSessionLink } from '../../../shared/types'
 import type { Schedule, ScheduleStatus, ScheduleStore } from '../store/schedules'
-import { failedNote, sentNote, skippedNote, type ScheduleNote } from './scheduleNotes'
+import { failedNote, sentNote, type ScheduleNote } from './scheduleNotes'
 
 /** How often the scheduler looks for due work. Fine enough for a five-minute floor. */
 export const TICK_MS = 15_000
@@ -130,11 +130,10 @@ export class Scheduler {
     }
 
     // A repeat that lands on a busy session is skipped, not queued: queued
-    // repeats pile up behind a long turn and then all arrive at once.
+    // repeats pile up behind a long turn and then all arrive at once. A skip
+    // is recorded on the schedule only, so it does not post to the chat.
     if (recurring && this.deps.sessions.isRunning(sessionId)) {
-      const reason = 'the session was still busy'
-      this.deps.sessions.noteSchedule(sessionId, skippedNote(schedule, reason))
-      return { status: 'active', error: `skipped: ${reason}` }
+      return { status: 'active', error: 'skipped: the session was still busy' }
     }
 
     this.deliver(sessionId, schedule, schedule.message)
@@ -183,7 +182,6 @@ export class Scheduler {
       }
       if (recurring && this.deps.sessions.isRunning(sessionId)) {
         busy.push(task.id)
-        this.deps.sessions.noteSchedule(sessionId, skippedNote(schedule, 'the session was still busy'))
         continue
       }
 
