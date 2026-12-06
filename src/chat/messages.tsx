@@ -241,7 +241,7 @@ export function ScheduleBody({ message }: { message: ScheduleMessage }) {
   return (
     <div className="flex flex-col items-start gap-[4px] border-l-2 border-accent-line py-[2px] pl-[13px]">
       <span className="font-mono text-sm uppercase tracking-[0.04em] text-accent-light">
-        {SCHEDULE_LABEL[message.event]} · {message.scheduleId.slice(0, 8)}
+        {SCHEDULE_LABEL[message.event]}
       </span>
       <Markdown>{message.text}</Markdown>
     </div>

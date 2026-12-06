@@ -284,7 +284,7 @@ describe('a task without a session', () => {
 })
 
 describe('a repeat sweep', () => {
-  test('skips a task whose session is still running, and says so in that session', () => {
+  test('skips a task whose session is still running, without posting to that session', () => {
     const h = harness({
       tasks: [task('ROS-1', 'in_progress', 'dev')],
       sessions: [{ id: 's-1', agentId: 'dev', taskId: 'ROS-1', archived: false, running: true }],
@@ -294,7 +294,7 @@ describe('a repeat sweep', () => {
     h.scheduler.tick()
 
     expect(h.prompts).toEqual([])
-    expect(h.notes.map((n) => n.event)).toEqual(['skipped'])
+    expect(h.notes).toEqual([])
     expect(h.store.findById(s.id)?.lastError).toContain('busy')
     h.close()
   })
