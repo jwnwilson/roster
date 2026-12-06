@@ -13,7 +13,6 @@ import {
   NameField,
   ProviderPicker,
   SystemPromptField,
-  WorkingDirectory,
 } from "@/components/AgentFields";
 import { Modal } from "@/components/primitives";
 import { projectPickerProjects, useRoster } from "@/state/store";
@@ -161,12 +160,6 @@ export function EditAgentModal({ agent }: EditAgentModalProps) {
             onChange={(model) => patchDraft({ model })}
           />
         )}
-
-        <WorkingDirectory
-          value={draft.cwdLabel}
-          current={draft.cwd}
-          onChange={(cwd) => patchDraft({ cwd, cwdLabel: cwd })}
-        />
 
         <DefaultProjectField
           projects={projectOptions}

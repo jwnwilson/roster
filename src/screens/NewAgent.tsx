@@ -13,22 +13,9 @@ import {
   NameField,
   ProviderPicker,
   SystemPromptField,
-  WorkingDirectory,
 } from '@/components/AgentFields'
 import { projectPickerProjects, useRoster } from '@/state/store'
 import { messageFor } from '@/lib/errors'
-
-/**
- * Shown in place of a path when the user has not picked one.
- *
- * Not a real path: the folder is named for the agent's id, and the id is not
- * minted until the store creates it, so promising an exact one here would be
- * a guess the second agent named alike would break.
- */
-const UNSET_WORKING_DIRECTORY = '~/roster/workspace/…'
-
-const UNSET_WORKING_DIRECTORY_CAPTION =
-  'This agent gets a folder of its own. Choose a project instead to have it work on those files.'
 
 /**
  * Create-agent form. Reuses the Edit modal's fields, per the handoff, and
@@ -54,7 +41,6 @@ export function NewAgent() {
   const projectOptions = useRoster(useShallow((s) => projectPickerProjects(s, null)))
 
   const [name, setName] = useState('')
-  const [cwd, setCwd] = useState<string | null>(null)
   const [defaultProjectId, setDefaultProjectId] = useState<string | null>(null)
   const [autoApprove, setAutoApprove] = useState(true)
   const [allowShell, setAllowShell] = useState(false)
@@ -115,8 +101,6 @@ export function NewAgent() {
         autoApprove: hasApprovalBanner(newRunner) && autoApprove,
         allowShell: hasApprovalBanner(newRunner) && allowShell,
         allowMcp: hasApprovalBanner(newRunner) && allowMcp,
-        // Omitted means the default workspace, which the main process fills in.
-        ...(cwd !== null ? { cwd } : {}),
       })
       go('grid')
     } catch (cause) {
@@ -150,13 +134,6 @@ export function NewAgent() {
         ) : (
           <HarnessModelPicker models={models} value={newModel} onChange={setNewModel} />
         )}
-
-        <WorkingDirectory
-          value={cwd ?? UNSET_WORKING_DIRECTORY}
-          {...(cwd !== null ? { current: cwd } : {})}
-          {...(cwd === null ? { caption: UNSET_WORKING_DIRECTORY_CAPTION } : {})}
-          onChange={setCwd}
-        />
 
         <DefaultProjectField
           projects={projectOptions}
