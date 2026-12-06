@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { ScreenHeader } from '@/components/primitives'
 import { messageFor } from '@/lib/errors'
 import { relativeTime } from '@/state/format'
@@ -17,6 +17,7 @@ export function ArchivedSessions() {
   const agents = useRoster((s) => s.agents)
   const [archived, setArchived] = useState<Session[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -78,6 +79,27 @@ export function ArchivedSessions() {
   }
 
   const rows = archived ?? []
+  const needle = query.trim().toLowerCase()
+  const matching =
+    needle === ''
+      ? rows
+      : rows.filter((session) => {
+          const agentName = agents.find((candidate) => candidate.id === session.agentId)?.name ?? ''
+          return (
+            sessionLabel(session).toLowerCase().includes(needle) || agentName.toLowerCase().includes(needle)
+          )
+        })
+
+  function clearQuery(): void {
+    setQuery('')
+  }
+
+  function onSearchKey(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Escape' && query !== '') {
+      event.preventDefault()
+      clearQuery()
+    }
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -87,6 +109,31 @@ export function ArchivedSessions() {
         </span>
       </ScreenHeader>
 
+      {rows.length === 0 ? null : (
+        <div className="flex flex-none items-center gap-[8px] border-b border-line px-[18px] py-[8px]">
+          <input
+            type="search"
+            aria-label="Search archived sessions"
+            placeholder="Search by session or agent"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={onSearchKey}
+            className="min-w-0 flex-1 rounded-chip border border-line bg-sunken px-[10px] py-[4px] font-ui text-md text-ink outline-none focus:border-[#55596a]"
+          />
+          {query === '' ? null : (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={clearQuery}
+              className="cursor-pointer rounded-pill border border-line bg-transparent px-[11px] py-[4px] font-ui text-md text-ink-3 hover:border-[#55596a]"
+              data-hoverable
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
       {error === null ? null : (
         <p role="alert" className="m-0 flex-none border-b border-line bg-sunken px-[18px] py-[6px] text-md text-error">
           {error}
@@ -95,9 +142,11 @@ export function ArchivedSessions() {
 
       {archived !== null && rows.length === 0 ? (
         <p className="m-0 px-[18px] py-[18px] text-md text-dim">Nothing is archived.</p>
+      ) : matching.length === 0 ? (
+        <p className="m-0 px-[18px] py-[18px] text-md text-dim">No archived sessions match “{query.trim()}”.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-[1px] overflow-y-auto p-[12px]">
-          {rows.map((session) => {
+          {matching.map((session) => {
             const label = sessionLabel(session)
             const agent = agents.find((candidate) => candidate.id === session.agentId)
             return (
