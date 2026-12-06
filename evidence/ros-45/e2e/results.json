@@ -1,0 +1,50 @@
+[
+  {
+    "step": "00 app opens on private roster",
+    "expected": "Agents screen renders",
+    "observed": "rendered",
+    "pass": true
+  },
+  {
+    "step": "01 create agent",
+    "expected": "agent with id is returned and listed",
+    "observed": "id e2e-agent",
+    "pass": true
+  },
+  {
+    "step": "02 create session",
+    "expected": "session id returned",
+    "observed": "02731873-687d-4ed2-93f4-d0f52e1071fd",
+    "pass": true
+  },
+  {
+    "step": "03 send message and get reply",
+    "expected": "assistant reply containing ROS45-OK",
+    "observed": "{\"role\":\"assistant\",\"who\":\"E2E Agent\",\"text\":\"ROS45-OK\",\"id\":\"3408f6b1-a22d-4e28-91fc-96edabe9cad3\",\"sessionId\":\"02731873-687d-4ed2-93f4-d0f52e1071fd\",\"kind\":\"t",
+    "pass": true
+  },
+  {
+    "step": "04 broadcast: archive reaches open window",
+    "expected": "sessionsEvent delivered to renderer",
+    "observed": "types: [\"session-archived\"]",
+    "pass": true
+  },
+  {
+    "step": "05 delete -> Cancel (real confirm sheet)",
+    "expected": "sheet shows; Cancel resolves false, session kept",
+    "observed": "NOT RUN: not found: Cancel. osascript cannot click the native sheet: macOS Accessibility is not granted to the process that runs the driver.",
+    "pass": false
+  },
+  {
+    "step": "06 delete -> Delete (real confirm sheet)",
+    "expected": "sheet shows; Delete resolves true, session removed",
+    "observed": "NOT RUN: same blocker",
+    "pass": false
+  },
+  {
+    "step": "07 broadcast: session-deleted reaches open window",
+    "expected": "renderer receives session-deleted",
+    "observed": "NOT RUN: depends on Delete",
+    "pass": false
+  }
+]
