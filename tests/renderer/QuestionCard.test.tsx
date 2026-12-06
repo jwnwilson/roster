@@ -174,6 +174,37 @@ describe('QuestionCard', () => {
     expect(onAnswer).toHaveBeenCalledWith({ 'Which regions?': 'eu-west-1' })
   })
 
+  test('Other can be sent on its own when one click is the whole answer', async () => {
+    const user = userEvent.setup()
+    const { onAnswer } = card([CACHE])
+
+    await user.click(screen.getByRole('button', { name: 'Other…' }))
+    await user.type(screen.getByLabelText(/Your own answer to/), 'Memcached')
+    await user.click(screen.getByRole('button', { name: 'Send answers' }))
+
+    expect(onAnswer).toHaveBeenCalledWith({ 'Which cache backend?': 'Memcached' })
+  })
+
+  test('Enter sends a typed Other answer', async () => {
+    const user = userEvent.setup()
+    const { onAnswer } = card([CACHE])
+
+    await user.click(screen.getByRole('button', { name: 'Other…' }))
+    await user.type(screen.getByLabelText(/Your own answer to/), 'Memcached{Enter}')
+
+    expect(onAnswer).toHaveBeenCalledWith({ 'Which cache backend?': 'Memcached' })
+  })
+
+  test('an empty Other on a one-click question cannot be sent', async () => {
+    const user = userEvent.setup()
+    const { onAnswer } = card([CACHE])
+
+    await user.click(screen.getByRole('button', { name: 'Other…' }))
+
+    expect(screen.getByRole('button', { name: 'Send answers' })).toBeDisabled()
+    expect(onAnswer).not.toHaveBeenCalled()
+  })
+
   test('Skip answers nothing, deliberately', async () => {
     const user = userEvent.setup()
     const { onSkip, onAnswer } = card([CACHE])
