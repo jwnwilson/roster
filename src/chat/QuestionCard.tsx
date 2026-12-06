@@ -66,6 +66,9 @@ export function QuestionCard({ questions, onAnswer, onSkip }: QuestionCardProps)
 
   const answers = collect(questions, choiceFor)
   const complete = Object.keys(answers).length === questions.length
+  // A one-click question has no send button, except once Other is open: typing
+  // an answer is not a click on an option, so it needs its own way to be sent.
+  const onlyChoice = choiceFor(questions[0]?.question ?? '')
 
   return (
     <section
@@ -159,6 +162,9 @@ export function QuestionCard({ questions, onAnswer, onSkip }: QuestionCardProps)
                 placeholder="Your own answer"
                 value={choice.other}
                 onChange={(e) => patch(question.question, { other: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && complete) onAnswer(answers)
+                }}
                 className="rounded-chip border border-line-input bg-card px-[10px] py-[6px] text-md text-ink outline-none placeholder:text-faint focus:border-accent-line"
               />
             ) : null}
@@ -168,7 +174,11 @@ export function QuestionCard({ questions, onAnswer, onSkip }: QuestionCardProps)
 
       <div className="flex items-center gap-[9px]">
         <span className="text-sm text-dim">
-          {isOneClick ? 'Pick one to answer.' : 'Answer every question, then send.'}
+          {!isOneClick
+            ? 'Answer every question, then send.'
+            : onlyChoice.otherOpen
+              ? 'Type your answer, then send.'
+              : 'Pick one to answer.'}
         </span>
         <button
           type="button"
@@ -178,7 +188,7 @@ export function QuestionCard({ questions, onAnswer, onSkip }: QuestionCardProps)
         >
           Skip
         </button>
-        {isOneClick ? null : (
+        {isOneClick && !onlyChoice.otherOpen ? null : (
           <button
             type="button"
             disabled={!complete}
