@@ -111,6 +111,87 @@ describe('ArchivedSessions', () => {
   })
 })
 
+describe('searching archived sessions', () => {
+  function withTwo() {
+    installRosterApi({
+      sessions: {
+        listArchived: vi.fn().mockResolvedValue([
+          archived({ id: 's1', title: 'Old fix', agentId: 'debugging' }),
+          archived({ id: 's2', title: 'Old review', agentId: 'review' }),
+        ]),
+      },
+    })
+  }
+
+  test('filters by session label as you type, ignoring case', async () => {
+    const user = userEvent.setup()
+    withTwo()
+    render(<ArchivedSessions />)
+    await screen.findByRole('listitem', { name: /Old fix/ })
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search archived sessions' }), 'FIX')
+
+    expect(screen.getByRole('listitem', { name: /Old fix/ })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: /Old review/ })).not.toBeInTheDocument()
+  })
+
+  test('also matches the name of the agent each session belonged to', async () => {
+    const user = userEvent.setup()
+    withTwo()
+    render(<ArchivedSessions />)
+    await screen.findByRole('listitem', { name: /Old fix/ })
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search archived sessions' }), 'review agent')
+
+    expect(screen.getByRole('listitem', { name: /Old review/ })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: /Old fix/ })).not.toBeInTheDocument()
+  })
+
+  test('says so when nothing matches, rather than claiming the archive is empty', async () => {
+    const user = userEvent.setup()
+    withTwo()
+    render(<ArchivedSessions />)
+    await screen.findByRole('listitem', { name: /Old fix/ })
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search archived sessions' }), 'nope')
+
+    expect(screen.getByText('No archived sessions match “nope”.')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing is archived.')).not.toBeInTheDocument()
+  })
+
+  test('Escape and the Clear button both empty the search and show everything again', async () => {
+    const user = userEvent.setup()
+    withTwo()
+    render(<ArchivedSessions />)
+    await screen.findByRole('listitem', { name: /Old fix/ })
+    const search = screen.getByRole('searchbox', { name: 'Search archived sessions' })
+
+    await user.type(search, 'fix')
+    await user.keyboard('{Escape}')
+    expect(search).toHaveValue('')
+    expect(screen.getByRole('listitem', { name: /Old review/ })).toBeInTheDocument()
+
+    await user.type(search, 'fix')
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(search).toHaveValue('')
+    expect(screen.getByRole('listitem', { name: /Old review/ })).toBeInTheDocument()
+  })
+
+  test('the search is not kept when the screen is left and reopened', async () => {
+    const user = userEvent.setup()
+    withTwo()
+    const { unmount } = render(<ArchivedSessions />)
+    await screen.findByRole('listitem', { name: /Old fix/ })
+    await user.type(screen.getByRole('searchbox', { name: 'Search archived sessions' }), 'fix')
+    unmount()
+
+    render(<ArchivedSessions />)
+
+    expect(await screen.findByRole('listitem', { name: /Old review/ })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search archived sessions' })).toHaveValue('')
+  })
+})
+
 describe('the sidebar entry for archived sessions', () => {
   test('opens the archived view from the rail', async () => {
     const { Sidebar } = await import('@/components/Sidebar')
