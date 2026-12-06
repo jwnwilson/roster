@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { Agent, Project } from '@shared/types'
 import { PROJECT_COLORS } from '@shared/tasks'
+import { WorkingDirectory } from '@/components/AgentFields'
 import { Field, Modal, Segmented, Select, TextInput } from '@/components/primitives'
 import { messageFor } from '@/lib/errors'
 import { relativeTime } from '@/state/format'
@@ -15,6 +16,12 @@ interface Draft {
   description: string
   /** The default agent's id, or '' for none. A select can only hold a string. */
   defaultAgentId: string
+  /**
+   * The folder the project's work happens in, or '' for none. It is the
+   * project's primary repository, so it is saved there rather than on the
+   * project row.
+   */
+  directory: string
 }
 
 const BLANK: Draft = {
@@ -22,6 +29,36 @@ const BLANK: Draft = {
   color: PROJECT_COLORS[0] as string,
   description: '',
   defaultAgentId: '',
+  directory: '',
+}
+
+/** What the directory field says when no folder has been chosen. */
+const NO_DIRECTORY = 'No folder chosen'
+
+/**
+ * Makes `directory` the project's primary repository, if it is not already.
+ *
+ * Adding a path that the project already has returns the existing row, so
+ * the new row is found by elimination. An existing row that is not first is
+ * then moved to the front. Nothing happens when the directory is blank or is
+ * already primary, so saving an unchanged form writes no repository at all.
+ */
+async function syncPrimaryDirectory(projectId: string, directory: string): Promise<void> {
+  if (directory === '') return
+
+  const before = await window.roster.projects.repos.list(projectId)
+  if (before[0]?.path === directory) return
+
+  const after = await window.roster.projects.repos.add({ projectId, path: directory })
+  const chosen =
+    after.find((repo) => !before.some((prior) => prior.id === repo.id)) ??
+    after.find((repo) => repo.path === directory)
+  if (chosen === undefined || after[0]?.id === chosen.id) return
+
+  await window.roster.projects.repos.reorder(projectId, [
+    chosen.id,
+    ...after.map((repo) => repo.id).filter((id) => id !== chosen.id),
+  ])
 }
 
 /** What the draft means as a saved value: '' is no agent, which is null. */
@@ -102,6 +139,7 @@ export function ProjectsModal() {
     setError(null)
     try {
       await window.roster.projects.update(id, toFields(draft))
+      await syncPrimaryDirectory(id, draft.directory)
       await reload()
       setEditing(null)
     } catch (cause) {
@@ -112,7 +150,8 @@ export function ProjectsModal() {
   async function create(): Promise<void> {
     setError(null)
     try {
-      await window.roster.projects.create(toFields(draft))
+      const project = await window.roster.projects.create(toFields(draft))
+      await syncPrimaryDirectory(project.id, draft.directory)
       await reload()
       setCreating(false)
       setDraft(BLANK)
@@ -162,8 +201,22 @@ export function ProjectsModal() {
       color: project.color,
       description: project.description,
       defaultAgentId: project.defaultAgentId ?? '',
+      directory: '',
     })
     setEditing(project.id)
+
+    // The directory is the primary repository, read once the form opens. A
+    // folder the user has already picked is not overwritten by the read.
+    void window.roster.projects.repos
+      .list(project.id)
+      .then((repos) => {
+        const primary = repos[0]
+        if (primary === undefined) return
+        setDraft((current) =>
+          current.directory === '' ? { ...current, directory: primary.path } : current,
+        )
+      })
+      .catch((cause: unknown) => setError(messageFor(cause)))
   }
 
   function changeQuery(next: string): void {
@@ -471,6 +524,14 @@ function Editor({ draft, setDraft, agents, onCancel, onSave, saveLabel }: Editor
         rows={2}
         onChange={(e) => setDraft({ ...draft, description: e.target.value })}
         className="w-full resize-y rounded-pill border border-line-card bg-card px-[10px] py-[8px] font-ui text-md leading-[1.5] text-ink-2 outline-none focus:border-accent-line focus:bg-accent-surface-2"
+      />
+
+      <WorkingDirectory
+        label="Project directory"
+        value={draft.directory === '' ? NO_DIRECTORY : draft.directory}
+        {...(draft.directory !== '' ? { current: draft.directory } : {})}
+        caption="Where this project’s agents work. Agents are shared across projects, so the project picks the folder."
+        onChange={(directory) => setDraft({ ...draft, directory })}
       />
 
       <Field

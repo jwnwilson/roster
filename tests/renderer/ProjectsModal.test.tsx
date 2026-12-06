@@ -914,3 +914,114 @@ describe('ProjectsModal — default agent', () => {
     )
   })
 })
+
+describe('ProjectsModal — the project directory', () => {
+  const PRIMARY = {
+    id: 'r1',
+    projectId: 'p1',
+    path: '/Users/test/work/api',
+    pathLabel: '~/work/api',
+    name: 'api',
+    description: '',
+    position: 0,
+    exists: true,
+    isRepository: true,
+  }
+
+  test('creating a project with a directory makes that directory its primary repository', async () => {
+    const user = userEvent.setup()
+    const add = vi.fn().mockResolvedValue([PRIMARY])
+    installRosterApi({
+      dialog: { chooseDirectory: vi.fn().mockResolvedValue('/Users/test/work/api') },
+      projects: {
+        create: vi.fn().mockResolvedValue(aProject({ id: 'p3' })),
+        repos: { list: vi.fn().mockResolvedValue([]), add },
+      },
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getByRole('button', { name: '+ New project' }))
+    await user.type(screen.getByLabelText('Project name'), 'New one')
+    await user.click(screen.getByRole('button', { name: 'Choose…' }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+
+    await waitFor(() =>
+      expect(add).toHaveBeenCalledWith({ projectId: 'p3', path: '/Users/test/work/api' }),
+    )
+  })
+
+  test('creating a project without a directory adds no repository', async () => {
+    const user = userEvent.setup()
+    const add = vi.fn().mockResolvedValue([])
+    installRosterApi({
+      projects: {
+        create: vi.fn().mockResolvedValue(aProject({ id: 'p3' })),
+        repos: { list: vi.fn().mockResolvedValue([]), add },
+      },
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getByRole('button', { name: '+ New project' }))
+    await user.type(screen.getByLabelText('Project name'), 'New one')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+
+    await waitFor(() => expect(window.roster.projects.create).toHaveBeenCalled())
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test('editing shows the directory the project already works in', async () => {
+    const user = userEvent.setup()
+    installRosterApi({ projects: { repos: { list: vi.fn().mockResolvedValue([PRIMARY]) } } })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement)
+
+    expect(await screen.findByText('/Users/test/work/api')).toBeInTheDocument()
+  })
+
+  test('changing the directory on edit makes the new one primary', async () => {
+    const user = userEvent.setup()
+    const NEW = { ...PRIMARY, id: 'r9', path: '/Users/test/work/payments', name: 'payments', position: 1 }
+    const add = vi.fn().mockResolvedValue([PRIMARY, NEW])
+    const reorder = vi.fn().mockResolvedValue([NEW, PRIMARY])
+    installRosterApi({
+      dialog: { chooseDirectory: vi.fn().mockResolvedValue('/Users/test/work/payments') },
+      projects: {
+        update: vi.fn().mockResolvedValue(PROJECTS[0]),
+        repos: { list: vi.fn().mockResolvedValue([PRIMARY]), add, reorder },
+      },
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement)
+    await screen.findByText('/Users/test/work/api')
+    await user.click(screen.getByRole('button', { name: 'Choose…' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(add).toHaveBeenCalledWith({ projectId: 'p1', path: '/Users/test/work/payments' }),
+    )
+    expect(reorder).toHaveBeenCalledWith('p1', ['r9', 'r1'])
+  })
+
+  test('saving an unchanged directory leaves the repositories alone', async () => {
+    const user = userEvent.setup()
+    const add = vi.fn()
+    const reorder = vi.fn()
+    installRosterApi({
+      projects: {
+        update: vi.fn().mockResolvedValue(PROJECTS[0]),
+        repos: { list: vi.fn().mockResolvedValue([PRIMARY]), add, reorder },
+      },
+    })
+    render(<ProjectsModal />)
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement)
+    await screen.findByText('/Users/test/work/api')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(window.roster.projects.update).toHaveBeenCalled())
+    expect(add).not.toHaveBeenCalled()
+    expect(reorder).not.toHaveBeenCalled()
+  })
+})

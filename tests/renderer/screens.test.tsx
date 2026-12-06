@@ -673,10 +673,10 @@ describe('NewAgent', () => {
     })
   })
 
-  test('says an unset working directory means a folder of the agent’s own', async () => {
+  test('asks for no working directory: the project decides where work happens', () => {
     render(<NewAgent />)
 
-    expect(screen.getByText(/a folder of its own/i)).toBeInTheDocument()
+    expect(screen.queryByText('Working directory')).not.toBeInTheDocument()
   })
 
   test('renders the provider cards with their auth state', async () => {
@@ -1354,87 +1354,6 @@ describe('McpServers — Install', () => {
       {},
     )
     expect(useRoster.getState().mcpServers.map((s) => s.name)).toEqual(['github'])
-  })
-})
-
-describe('WorkingDirectory picker', () => {
-  const AGENT = anAgent({ id: 'debugging', cwd: '/work/api', cwdLabel: '~/work/api' })
-
-  function openModal() {
-    useRoster.setState({
-      agents: [AGENT],
-      agentId: 'debugging',
-      runners: [aRunner()],
-      skills: [],
-      mcpServers: [],
-    })
-    useRoster.getState().openEdit()
-  }
-
-  test('a chosen directory updates the draft without touching the agent', async () => {
-    const user = userEvent.setup()
-    installRosterApi({
-      runners: { models: vi.fn().mockResolvedValue([{ id: 'claude-opus-5', price: '' }]) },
-      dialog: { chooseDirectory: vi.fn().mockResolvedValue('/work/other') },
-    })
-    openModal()
-    render(<EditAgentModal agent={AGENT} />)
-
-    await user.click(screen.getByRole('button', { name: 'Choose…' }))
-
-    await waitFor(() => expect(useRoster.getState().draft?.cwd).toBe('/work/other'))
-    expect(useRoster.getState().agents[0]?.cwd).toBe('/work/api')
-  })
-
-  test('cancelling the picker leaves the directory alone', async () => {
-    const user = userEvent.setup()
-    installRosterApi({
-      runners: { models: vi.fn().mockResolvedValue([{ id: 'claude-opus-5', price: '' }]) },
-      dialog: { chooseDirectory: vi.fn().mockResolvedValue(null) },
-    })
-    openModal()
-    render(<EditAgentModal agent={AGENT} />)
-
-    await user.click(screen.getByRole('button', { name: 'Choose…' }))
-
-    await waitFor(() => expect(useRoster.getState().draft?.cwd).toBe('/work/api'))
-  })
-
-  test('the picker opens at the directory currently set', async () => {
-    const user = userEvent.setup()
-    const chooseDirectory = vi.fn().mockResolvedValue(null)
-    installRosterApi({
-      runners: { models: vi.fn().mockResolvedValue([{ id: 'claude-opus-5', price: '' }]) },
-      dialog: { chooseDirectory },
-    })
-    openModal()
-    render(<EditAgentModal agent={AGENT} />)
-
-    await user.click(screen.getByRole('button', { name: 'Choose…' }))
-
-    expect(chooseDirectory).toHaveBeenCalledWith('/work/api')
-  })
-
-  test('Save writes the chosen directory back to agent.toml', async () => {
-    const user = userEvent.setup()
-    installRosterApi({
-      runners: { models: vi.fn().mockResolvedValue([{ id: 'claude-opus-5', price: '' }]) },
-      dialog: { chooseDirectory: vi.fn().mockResolvedValue('/work/other') },
-      agents: { update: vi.fn().mockResolvedValue(AGENT), list: vi.fn().mockResolvedValue([AGENT]) },
-    })
-    openModal()
-    render(<EditAgentModal agent={AGENT} />)
-
-    await user.click(screen.getByRole('button', { name: 'Choose…' }))
-    await waitFor(() => expect(useRoster.getState().draft?.cwd).toBe('/work/other'))
-    await user.click(screen.getByRole('button', { name: 'Save changes' }))
-
-    await waitFor(() =>
-      expect(window.roster.agents.update).toHaveBeenCalledWith(
-        'debugging',
-        expect.objectContaining({ cwd: '/work/other' }),
-      ),
-    )
   })
 })
 

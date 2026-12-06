@@ -415,23 +415,32 @@ function Chevron() {
 }
 
 interface WorkingDirectoryProps {
+  /** What the field shows. Not necessarily a path: a placeholder when none is set. */
   value: string
-  /** Absolute path the picker opens at; falls back to the value shown. */
+  /** The directory the picker opens at. Left out, the picker opens at its default. */
   current?: string
   /** What the shown value means, when it is not a directory the user picked. */
   caption?: string
+  /** The field's label. Defaults to the agent's working directory. */
+  label?: string
   onChange?: (path: string) => void
 }
 
-export function WorkingDirectory({ value, current, caption, onChange }: WorkingDirectoryProps) {
+export function WorkingDirectory({
+  value,
+  current,
+  caption,
+  label = 'Working directory',
+  onChange,
+}: WorkingDirectoryProps) {
   async function choose(): Promise<void> {
-    const picked = await window.roster.dialog.chooseDirectory(current ?? value)
+    const picked = await window.roster.dialog.chooseDirectory(current)
     // Cancelling leaves the directory untouched.
     if (picked !== null) onChange?.(picked)
   }
 
   return (
-    <Field label="Working directory" {...(caption !== undefined ? { caption } : {})}>
+    <Field label={label} {...(caption !== undefined ? { caption } : {})}>
       <div className="flex gap-[9px]">
         <span className="flex-1 truncate rounded-field border border-line-card bg-card px-[12px] py-[9px] font-mono text-lg text-muted-2">
           {value}
