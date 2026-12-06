@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { openDatabase, type Db } from '@main/db'
 import { SessionStore } from '@main/store/sessions'
+import { ProjectStore } from '@main/store/projects'
 import { TaskStore } from '@main/store/tasks'
 import { TaskMentions, briefFor } from '@main/sessions/mentions'
 import type { Agent, TaskSessionLink } from '@shared/types'
@@ -60,6 +61,23 @@ describe('TaskMentions.dispatch — opening a session', () => {
     const session = sessions.findByTask(id, 'tech-lead')
     expect(session).not.toBeNull()
     expect(session?.agentId).toBe('tech-lead')
+  })
+
+  test('files the session under the task\'s project', async () => {
+    const project = new ProjectStore(db).create({ name: 'API', color: '#7c5cff' })
+    const id = tasks.create({ title: 'Fix connection pool leak', projectId: project.id }).id
+
+    await mentions.dispatch(id, '@tech-lead look at this')
+
+    expect(sessions.findByTask(id, 'tech-lead')?.projectId).toBe(project.id)
+  })
+
+  test('an unfiled task opens an unfiled session', async () => {
+    const id = aTask()
+
+    await mentions.dispatch(id, '@tech-lead look at this')
+
+    expect(sessions.findByTask(id, 'tech-lead')?.projectId).toBeNull()
   })
 
   test('titles the session after the task, so its tab says what it is', async () => {

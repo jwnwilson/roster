@@ -233,6 +233,9 @@ export class TaskMentions {
       // Always 'you': by design only a person's comment dispatches.
       origin: 'you',
       taskId: task.id,
+      // Filed where the task is, as openTaskSession files the sweep's sessions:
+      // a task in a project means its sessions belong to that project too.
+      projectId: task.projectId,
     })
 
     // The transcript opens by saying why it exists, exactly as a handoff's
