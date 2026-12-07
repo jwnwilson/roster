@@ -7,6 +7,7 @@ import type {
   SessionOrigin,
   Status,
   TaskSessionLink,
+  ToolMessage,
   TranscriptLine,
 } from '../../../shared/types'
 
@@ -286,9 +287,24 @@ export class SessionStore {
       .run(root, id)
   }
 
-  /** No runner survives an app restart, so a persisted running state is stale. */
+  /**
+   * No runner survives an app restart, so a persisted running state is stale.
+   *
+   * A session waiting on a "needs you" approval is stale too, except where a
+   * Roster decision is still unanswered. That decision is durable in the
+   * transcript and is put back in front of the person (see openDecisions). A
+   * plain permission request died with its runner and cannot be answered, so
+   * it is cleared rather than left to read as waiting for good.
+   */
   recoverInterruptedRuns(): void {
     this.db.prepare("UPDATE sessions SET status = 'done' WHERE status = 'running'").run()
+    this.db
+      .prepare(
+        `UPDATE sessions SET status = 'done'
+          WHERE status = 'approval'
+            AND id NOT IN (SELECT session_id FROM messages WHERE ${OPEN_DECISION_SQL})`,
+      )
+      .run()
   }
 
   /**
@@ -417,6 +433,23 @@ export class SessionStore {
       .run(JSON.stringify(rest), id)
   }
 
+  /**
+   * Roster decisions the agent is still waiting on, oldest first. A decision
+   * row is completed by writing its output; until then it has none. Only a
+   * turn in this process can be waiting on one, so after a restart every such
+   * row is one nobody will answer unless it is offered again.
+   */
+  openDecisions(sessionId: string): ToolMessage[] {
+    const rows = this.db
+      .prepare<[string], MessageRow>(
+        `SELECT * FROM messages WHERE session_id = ? AND ${OPEN_DECISION_SQL}
+          ORDER BY created_at ASC, rowid ASC`,
+      )
+      .all(sessionId)
+
+    return rows.map((row) => toMessage(row) as ToolMessage)
+  }
+
   messages(sessionId: string): Message[] {
     const rows = this.db
       .prepare<[string], MessageRow>(
@@ -427,6 +460,11 @@ export class SessionStore {
     return rows.map(toMessage)
   }
 }
+
+/** Matches a request_user_decision row that has not been answered yet. */
+const OPEN_DECISION_SQL = `kind = 'tool'
+  AND json_extract(payload, '$.tool') = 'request_user_decision'
+  AND json_extract(payload, '$.output') = ''`
 
 interface RecentRow {
   agent_id: string

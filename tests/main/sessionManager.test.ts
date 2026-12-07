@@ -1406,6 +1406,94 @@ describe('SessionManager — allow for this session', () => {
   })
 })
 
+describe('SessionManager — a Roster decision across an app restart', () => {
+  const QUESTIONS = [
+    {
+      question: 'Which cache backend?',
+      header: 'Cache',
+      multiSelect: false,
+      options: [{ label: 'Redis' }, { label: 'In-memory' }],
+    },
+  ]
+
+  /** A manager built the way the app builds one at launch, on the same store. */
+  function relaunch(): InstanceType<typeof SessionManager> {
+    const agentStore = {
+      findAll: () => AGENTS,
+      findById: (id: string) => AGENTS.find((a) => a.id === id) ?? null,
+    }
+    const next = new SessionManager(
+      agentStore as never,
+      sessions,
+      { findAll: () => SKILLS } as never,
+      { findAll: () => SERVERS } as never,
+      usage,
+      undefined,
+      undefined,
+      undefined,
+    )
+    sessions.recoverInterruptedRuns()
+    return next
+  }
+
+  test('the unanswered decision is offered again, and answering it resumes the agent', async () => {
+    const session = sessions.create({ agentId: 'debugging', title: 'x', origin: 'you' })
+    sessions.attachRunnerSession(session.id, 'thread-1')
+    sessions.updateStatus(session.id, 'approval')
+    sessions.append({
+      sessionId: session.id,
+      kind: 'tool',
+      tool: 'request_user_decision',
+      args: 'Which cache backend?',
+      input: JSON.stringify({ questions: QUESTIONS }),
+      output: '',
+      isError: false,
+    })
+
+    const next = relaunch()
+    const [offered] = next.pendingApprovals(session.id)
+    expect(offered).toMatchObject({ toolName: 'request_user_decision', questions: QUESTIONS })
+
+    runnerStub.run.mockImplementation(streamOf([]))
+    next.respondToApproval(session.id, offered!.id, {
+      approved: true,
+      answers: { 'Which cache backend?': 'Redis' },
+    })
+
+    await vi.waitFor(() => expect(runnerStub.run).toHaveBeenCalledTimes(1))
+    const [prompt, options] = runnerStub.run.mock.calls[0]!
+    expect(JSON.stringify(prompt)).toContain('Which cache backend?')
+    expect(JSON.stringify(prompt)).toContain('Redis')
+    expect(options).toMatchObject({ resumeFrom: 'thread-1' })
+
+    // The decision is answered in the transcript, and nothing is still waiting.
+    expect(next.pendingApprovals(session.id)).toEqual([])
+    expect(sessions.openDecisions(session.id)).toEqual([])
+  })
+
+  test('a new message instead of an answer closes the old decision as unanswered', async () => {
+    const session = sessions.create({ agentId: 'debugging', title: 'x', origin: 'you' })
+    sessions.updateStatus(session.id, 'approval')
+    sessions.append({
+      sessionId: session.id,
+      kind: 'tool',
+      tool: 'request_user_decision',
+      args: 'Which cache backend?',
+      input: JSON.stringify({ questions: QUESTIONS }),
+      output: '',
+      isError: false,
+    })
+
+    const next = relaunch()
+    runnerStub.run.mockImplementation(streamOf([]))
+    await next.send(session.id, 'Actually, never mind. Try again.')
+
+    expect(next.pendingApprovals(session.id)).toEqual([])
+    const decisions = sessions.messages(session.id).filter((m) => m.kind === 'tool')
+    expect(decisions[0]).toMatchObject({ isError: true, output: expect.stringContaining('moved on') })
+  })
+})
+
 describe('SessionManager.messageSession', () => {
   test('delivers the text into the recipient session and runs its turn', async () => {
     runnerStub.run.mockImplementation(streamOf([]))
