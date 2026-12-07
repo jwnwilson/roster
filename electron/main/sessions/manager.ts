@@ -198,6 +198,39 @@ interface ActiveRun {
  * This is the only place that knows a turn is in progress — the stores hold
  * finished state, the runner holds none.
  */
+
+/** The questions a Roster decision asked, as stored with its request. */
+function questionsOf(message: ToolMessage): Question[] {
+  try {
+    const parsed = JSON.parse(message.input ?? '{}') as { questions?: unknown }
+    return Array.isArray(parsed.questions) ? (parsed.questions as Question[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** A stored, unanswered decision, shaped the way the banner and card expect. */
+function decisionApproval(message: ToolMessage): Approval {
+  return {
+    id: message.id,
+    sessionId: message.sessionId,
+    toolName: 'request_user_decision',
+    command: message.args,
+    questions: questionsOf(message),
+    status: 'pending',
+    createdAt: message.createdAt,
+  }
+}
+
+/** The turn that resumes after a decision: each question with its answer. */
+function answeredPrompt(questions: Question[], answers: Record<string, string>): string {
+  const lines = questions.map((q) => `- ${q.question}: ${answers[q.question] ?? '(no answer)'}`)
+  return [
+    'The user answered your questions. The app restarted while you were waiting, so carry on from where you left off:',
+    ...lines,
+  ].join('\n')
+}
+
 export class SessionManager {
   /** Installed by the app; the callback must confirm before executing. */
   testLocalDesktop?: (agentName: string) => Promise<DesktopTestResult>
@@ -556,6 +589,8 @@ export class SessionManager {
       this.failTurn(sessionId, `no runner is registered for "${agent.runner}"`)
       return
     }
+
+    this.closeOpenDecisions(sessionId)
 
     // The user's own message is persisted before the run, so it survives a
     // crash mid-turn. Skipped when the transcript already carries the prompt;
@@ -1073,7 +1108,10 @@ export class SessionManager {
 
   respondToApproval(sessionId: string, approvalId: string, decision: ApprovalDecision): void {
     const run = this.active.get(sessionId)
-    if (!run) return
+    if (!run) {
+      this.answerRestoredDecision(sessionId, approvalId, decision)
+      return
+    }
 
     const resolveDecision = run.decisionResolvers.get(approvalId)
     if (resolveDecision) {
@@ -1089,6 +1127,53 @@ export class SessionManager {
     this.emit({ type: 'approval-resolved', sessionId, approvalId })
     // The agent resumes work the moment it is answered.
     if (run.approvals.size === 0) this.setStatus(sessionId, 'running')
+  }
+
+  /**
+   * Answers a decision left open by a restart. Nothing is blocked on it any
+   * more, so the answer goes back to the agent as the next turn, on the same
+   * thread, rather than into a tool call that no longer exists.
+   */
+  private answerRestoredDecision(
+    sessionId: string,
+    approvalId: string,
+    decision: ApprovalDecision,
+  ): void {
+    const message = this.sessions.openDecisions(sessionId).find((m) => m.id === approvalId)
+    if (!message) return
+
+    const answers = decision.answers ?? {}
+    const completed: ToolMessage = {
+      ...message,
+      output: decision.approved ? JSON.stringify({ answers }) : decision.reason ?? 'Denied',
+      isError: !decision.approved,
+    }
+    this.sessions.update(completed)
+    this.emit({ type: 'message-updated', sessionId, message: completed })
+    this.emit({ type: 'approval-resolved', sessionId, approvalId })
+
+    const prompt = decision.approved
+      ? answeredPrompt(questionsOf(message), answers)
+      : `The user did not answer your question${decision.reason ? `: ${decision.reason}` : '.'}`
+    // The answer is already in the transcript, in the decision row itself.
+    this.enqueue(sessionId, prompt, { recordPrompt: false })
+  }
+
+  /**
+   * A new turn is the person moving on. A decision still open from before a
+   * restart closes as unanswered, rather than staying offered for ever.
+   */
+  private closeOpenDecisions(sessionId: string): void {
+    for (const message of this.sessions.openDecisions(sessionId)) {
+      const closed: ToolMessage = {
+        ...message,
+        output: 'The conversation moved on before you answered.',
+        isError: true,
+      }
+      this.sessions.update(closed)
+      this.emit({ type: 'message-updated', sessionId, message: closed })
+      this.emit({ type: 'approval-resolved', sessionId, approvalId: message.id })
+    }
   }
 
   /** Takes an approval off the banner that the runner no longer needs answered. */
@@ -1117,7 +1202,12 @@ export class SessionManager {
   }
 
   pendingApprovals(sessionId: string): Approval[] {
-    return [...(this.active.get(sessionId)?.approvals.values() ?? [])]
+    const run = this.active.get(sessionId)
+    if (run) return [...run.approvals.values()]
+    // No turn is live, so nothing is blocked in memory. A Roster decision
+    // the agent was waiting on before a restart is still in the transcript:
+    // put it back in front of the person.
+    return this.sessions.openDecisions(sessionId).map(decisionApproval)
   }
 
   /* ---- helpers ----------------------------------------------------------- */

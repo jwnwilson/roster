@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { openDatabase, type Db } from '@main/db'
 import { SessionStore } from '@main/store/sessions'
+import type { ToolMessage } from '@shared/types'
 
 let db: Db
 let store: SessionStore
@@ -124,8 +125,45 @@ describe('SessionStore — mutations', () => {
     store.recoverInterruptedRuns()
 
     expect(store.findById(running.id)?.status).toBe('done')
-    expect(store.findById(approval.id)?.status).toBe('approval')
+    // A plain permission request died with its runner: nothing can answer it.
+    expect(store.findById(approval.id)?.status).toBe('done')
   })
+
+  test('keeps a session waiting while a Roster decision is still unanswered', () => {
+    const waiting = store.create({ agentId: 'debug', title: 'waiting', origin: 'you' })
+    const answered = store.create({ agentId: 'debug', title: 'answered', origin: 'you' })
+    store.updateStatus(waiting.id, 'approval')
+    store.updateStatus(answered.id, 'approval')
+    decision(waiting.id, '')
+    decision(answered.id, JSON.stringify({ answers: { Cache: 'Redis' } }))
+
+    store.recoverInterruptedRuns()
+
+    expect(store.findById(waiting.id)?.status).toBe('approval')
+    expect(store.findById(answered.id)?.status).toBe('done')
+  })
+
+  test('lists only the decisions still waiting on an answer, oldest first', () => {
+    const s = store.create({ agentId: 'debug', title: 'decisions', origin: 'you' })
+    const first = decision(s.id, '')
+    decision(s.id, JSON.stringify({ answers: {} }))
+    const last = decision(s.id, '')
+
+    expect(store.openDecisions(s.id).map((m) => m.id)).toEqual([first.id, last.id])
+  })
+
+  /** Records a request_user_decision row, as the manager does when it asks. */
+  function decision(sessionId: string, output: string) {
+    return store.append({
+      sessionId,
+      kind: 'tool',
+      tool: 'request_user_decision',
+      args: 'Which cache backend?',
+      input: JSON.stringify({ questions: [] }),
+      output,
+      isError: false,
+    }) as ToolMessage
+  }
 })
 
 describe('SessionStore — messages', () => {
