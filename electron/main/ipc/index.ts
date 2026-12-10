@@ -2,7 +2,10 @@ import { DesktopPrototype } from '../desktop/prototype'
 import { LocalDesktopTestWindow } from '../desktop/testWindow'
 import { join } from 'node:path'
 import { DesktopDiagnostics } from '../desktop/diagnostics'
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { confirmDestructive } from '../core/confirm'
+import type { EventSink } from '../core/ports'
+import { desktopAppInfo, desktopConfirm, desktopEvents, desktopSecretBox, desktopShell } from '../desktop/ports'
 import {
   CHANNELS,
   type AgentPatch,
@@ -61,7 +64,6 @@ import { TaskStore } from '../store/tasks'
 import { PlanStore } from '../store/plans'
 import { NotionSettingsStore } from '../store/notionSettings'
 import { PlanFlow } from '../sessions/planFlow'
-import { type SecretBox } from '../notion/secretBox'
 import { NotionMcpAuth } from '../notion/mcpAuth'
 import { NotionMcpClient } from '../notion/mcpClient'
 import { NotionMcpPages } from '../notion/mcpPages'
@@ -148,11 +150,8 @@ const projectNotesStore = new ProjectNotesStore()
 const mcpStore = new McpStore()
 const ptyManager = new PtyManager()
 
-function broadcast(channel: string, payload: unknown): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send(channel, payload)
-  }
-}
+/** Where events go. The desktop shell fans them out to every window. */
+const events: EventSink = desktopEvents
 
 /** Throws rather than returning undefined, so a wiring mistake is loud. */
 function requireManager(): SessionManager {
@@ -187,7 +186,7 @@ async function deleteSession(sessionId: string): Promise<Session | null> {
     sessionId,
   )
   if (removed) {
-    broadcast(CHANNELS.sessionsEvent, {
+    events.broadcast(CHANNELS.sessionsEvent, {
       type: 'session-deleted',
       sessionId,
       agentId: removed.agentId,
@@ -221,7 +220,7 @@ function requireProjectRepos(): ProjectRepoStore {
  */
 function broadcastRepos(projectId: string): ProjectRepo[] {
   const repos = requireProjectRepos().listByProject(projectId)
-  broadcast(CHANNELS.tasksEvent, { type: 'project-repos', projectId, repos })
+  events.broadcast(CHANNELS.tasksEvent, { type: 'project-repos', projectId, repos })
   return repos
 }
 
@@ -245,16 +244,6 @@ function requireVoiceModels(): VoiceModelStore {
   return voiceModels
 }
 
-const electronSecretBox: SecretBox = {
-  encrypt: (value) => {
-    if (!safeStorage.isEncryptionAvailable()) {
-      throw new Error('Secure OS credential storage is unavailable; Notion cannot be connected.')
-    }
-    return safeStorage.encryptString(value).toString('base64')
-  },
-  decrypt: (value) => safeStorage.decryptString(Buffer.from(value, 'base64')),
-}
-
 function requireTasks(): TaskStore {
   if (!taskStore) throw new Error('task store is not initialised')
   return taskStore
@@ -271,9 +260,9 @@ export async function initStores(): Promise<void> {
   runners = await detectRunners()
   await agentStore.load()
   voiceSelection = selectVoiceEngine()
-  voiceModels = new VoiceModelStore(join(app.getPath('userData'), 'voice-models'))
+  voiceModels = new VoiceModelStore(join(desktopAppInfo.userDataDir(), 'voice-models'))
   registerVoiceModelProtocol(voiceModels)
-  voiceModels.onProgress((progress) => broadcast(CHANNELS.voiceModelProgress, progress))
+  voiceModels.onProgress((progress) => events.broadcast(CHANNELS.voiceModelProgress, progress))
 
   // Seeds the starter roster, once ever, on a genuinely fresh install.
   // Starter agents go on Pi, which works out of the box; the other harnesses
@@ -307,7 +296,7 @@ export async function initStores(): Promise<void> {
   // live in agent.toml rather than in this database.
   taskStore = new TaskStore(db, (id) => agentStore.findById(id)?.name ?? null)
   notionSettings = new NotionSettingsStore(db)
-  notionAuth = new NotionMcpAuth(db, electronSecretBox)
+  notionAuth = new NotionMcpAuth(db, desktopSecretBox)
   notionMcp = new NotionMcpClient(notionAuth)
   seedBoardIfEmpty(projectStore, taskStore, agentStore.findAll())
 
@@ -335,7 +324,7 @@ export async function initStores(): Promise<void> {
     // A session the sweep opens on a task is shown on the board straight away,
     // as a mention-opened one is.
     onAttached: (link) =>
-      broadcast(CHANNELS.tasksEvent, { type: 'task-session', taskId: link.taskId, link }),
+      events.broadcast(CHANNELS.tasksEvent, { type: 'task-session', taskId: link.taskId, link }),
   })
   scheduler.start()
   manager.testLocalDesktop = async (agentName) => {
@@ -354,13 +343,13 @@ export async function initStores(): Promise<void> {
   }
   planFlow = new PlanFlow(planStore, manager, (id) => agentStore.findById(id)?.cwd ?? null)
 
-  manager.subscribe((event) => broadcast(CHANNELS.sessionsEvent, event))
+  manager.subscribe((event) => events.broadcast(CHANNELS.sessionsEvent, event))
   // One bridge, so a task an agent changes mid-turn reaches the board the
   // same way one the user dragged does.
-  taskStore.subscribe((event) => broadcast(CHANNELS.tasksEvent, event))
+  taskStore.subscribe((event) => events.broadcast(CHANNELS.tasksEvent, event))
   // The same bridge for plans: an agent revising one mid-turn has to reach an
   // open modal, and a second window has to see it too.
-  planStore.subscribe((event) => broadcast(CHANNELS.plansEvent, event))
+  planStore.subscribe((event) => events.broadcast(CHANNELS.plansEvent, event))
   // Mentioning an agent in a task's thread opens a session for it. The
   // attachment is broadcast on the board's own channel, since the task
   // detail panel is what shows it.
@@ -369,7 +358,7 @@ export async function initStores(): Promise<void> {
     sessionStore,
     taskStore,
     manager,
-    (link) => broadcast(CHANNELS.tasksEvent, { type: 'task-session', taskId: link.taskId, link }),
+    (link) => events.broadcast(CHANNELS.tasksEvent, { type: 'task-session', taskId: link.taskId, link }),
   )
   // Tasks left in progress or review with nobody moving them: nudge the
   // session that owns them, or flag them for a person. See core/stallSweep.
@@ -396,13 +385,13 @@ export async function initStores(): Promise<void> {
   // editor, and the watch is also what keeps the copy the brief reads current
   // when NOTES.md is edited outside Roster.
   projectNotesStore.watch((projectId, notes) =>
-    broadcast(CHANNELS.projectsNotesChanged, { projectId, notes }),
+    events.broadcast(CHANNELS.projectsNotesChanged, { projectId, notes }),
   )
-  ptyManager.onData((sessionId, data) => broadcast(CHANNELS.ptyData, { sessionId, data }))
-  ptyManager.onExit((sessionId, code) => broadcast(CHANNELS.ptyExit, { sessionId, code }))
+  ptyManager.onData((sessionId, data) => events.broadcast(CHANNELS.ptyData, { sessionId, data }))
+  ptyManager.onExit((sessionId, code) => events.broadcast(CHANNELS.ptyExit, { sessionId, code }))
   agentStore.watch((agents) => {
     registerCustomRunners(agents)
-    broadcast(CHANNELS.agentsChanged, agents)
+    events.broadcast(CHANNELS.agentsChanged, agents)
   })
 
   // ROSTER_RELEASE_URL points the check at a stand-in release, which is the
@@ -410,13 +399,13 @@ export async function initStores(): Promise<void> {
   const releaseUrl = process.env['ROSTER_RELEASE_URL']
 
   updater = new Updater({
-    currentVersion: app.getVersion(),
+    currentVersion: desktopAppInfo.version(),
     arch: process.arch,
-    downloadDir: app.getPath('downloads'),
+    downloadDir: desktopAppInfo.downloadsDir(),
     fetch: globalThis.fetch,
     ...(releaseUrl ? { releaseUrl } : {}),
   })
-  updater.subscribe((state) => broadcast(CHANNELS.updateStatus, state))
+  updater.subscribe((state) => events.broadcast(CHANNELS.updateStatus, state))
 }
 
 /**
@@ -429,7 +418,7 @@ export async function initStores(): Promise<void> {
  * local packaged development launched through Launch Services.
  */
 export function checkForUpdatesOnLaunch(): void {
-  if (!shouldCheckForUpdatesOnLaunch(app.isPackaged, process.env['ROSTER_UPDATE_CHECK'])) return
+  if (!shouldCheckForUpdatesOnLaunch(desktopAppInfo.isPackaged(), process.env['ROSTER_UPDATE_CHECK'])) return
   void updater?.check({ silent: true })
 }
 
@@ -595,7 +584,7 @@ export function registerIpc(): void {
   ipcMain.handle(CHANNELS.skillsReveal, (_e, name: string) => {
     const path = skillStore.pathOf(name)
     // Nothing to reveal is not an error; the folder may have just been deleted.
-    if (path !== null) shell.showItemInFolder(path)
+    if (path !== null) desktopShell.showItemInFolder(path)
   })
 
   ipcMain.handle(
@@ -663,7 +652,7 @@ export function registerIpc(): void {
   ipcMain.handle(CHANNELS.notionBeginAuth, async () => {
     if (!notionMcp) throw new Error('Notion authorization is not initialised')
     const url = await notionMcp.beginAuthorization()
-    await shell.openExternal(url)
+    await desktopShell.openExternal(url)
   })
   ipcMain.handle(CHANNELS.notionClearAuth, () => {
     // The transport outlives the credential otherwise, and agents proxying
@@ -701,7 +690,7 @@ export function registerIpc(): void {
     const project = requireProjects().setArchived(id, archived)
     // Archiving takes a project's work off the board and out of every picker,
     // so every window needs the new list — not just the one that clicked.
-    broadcast(CHANNELS.tasksEvent, { type: 'projects', projects: requireProjects().findAll() })
+    events.broadcast(CHANNELS.tasksEvent, { type: 'projects', projects: requireProjects().findAll() })
     return project
   })
 
@@ -721,7 +710,7 @@ export function registerIpc(): void {
     requireProjects().delete(id)
     // Deleting a project changes every card that referenced it, so the board
     // needs the new list as well as the detached tasks.
-    broadcast(CHANNELS.tasksEvent, { type: 'projects', projects: requireProjects().findAll() })
+    events.broadcast(CHANNELS.tasksEvent, { type: 'projects', projects: requireProjects().findAll() })
     return true
   })
 
@@ -850,7 +839,7 @@ export function registerIpc(): void {
     return permissions.openSettings(kind)
   })
 
-  ipcMain.handle(CHANNELS.updateVersion, () => app.getVersion())
+  ipcMain.handle(CHANNELS.updateVersion, () => desktopAppInfo.version())
   ipcMain.handle(CHANNELS.updateCheck, () => requireUpdater().check())
   ipcMain.handle(CHANNELS.updateDownload, () => requireUpdater().download())
 
@@ -860,10 +849,10 @@ export function registerIpc(): void {
 
     // Opening the DMG mounts it and brings up its window; the user drags
     // Roster across. An unsigned build cannot replace itself in place.
-    const error = await shell.openPath(state.path)
+    const error = await desktopShell.openPath(state.path)
     // openPath reports failure by returning a message rather than throwing,
     // so a silent no-op here would look like nothing happened.
-    if (error) shell.showItemInFolder(state.path)
+    if (error) desktopShell.showItemInFolder(state.path)
   })
 
   ipcMain.handle(CHANNELS.dialogChooseDirectory, async (e, current?: string) => {
@@ -892,21 +881,7 @@ async function confirmDelete(
   detail: string,
   verb = 'Delete',
 ): Promise<boolean> {
-  const win = BrowserWindow.fromWebContents(event.sender)
-  const options: Electron.MessageBoxOptions = {
-    type: 'warning',
-    buttons: ['Cancel', verb],
-    defaultId: 0,
-    cancelId: 0,
-    message: `${verb} "${name}"?`,
-    detail,
-  }
-
-  const result = win
-    ? await dialog.showMessageBox(win, options)
-    : await dialog.showMessageBox(options)
-
-  return result.response === 1
+  return confirmDestructive(desktopConfirm(event.sender), { name, detail, verb })
 }
 
 export function disposeStores(): void {
