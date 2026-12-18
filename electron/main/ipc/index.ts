@@ -3,8 +3,8 @@ import { LocalDesktopTestWindow } from '../desktop/testWindow'
 import { join } from 'node:path'
 import { DesktopDiagnostics } from '../desktop/diagnostics'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
-import { confirmDestructive } from '../core/confirm'
 import type { EventSink } from '../core/ports'
+import { rosterMethods, type CallContext, type RosterServices } from '../core/methods'
 import { desktopAppInfo, desktopConfirm, desktopEvents, desktopSecretBox, desktopShell } from '../desktop/ports'
 import {
   CHANNELS,
@@ -31,7 +31,6 @@ import type {
 import type { NotionStatusMap } from '../../../shared/notion'
 import { openDatabase, type Db } from '../db'
 import { PtyManager } from '../pty/manager'
-import { readChatImage } from '../images/readChatImage'
 import { allRunners, getRunner, piRunner, registerCustomRunners, warmUpRunners } from '../runners/registry'
 import { BROWSER_MCP_SERVERS } from '../../../shared/mcp'
 
@@ -51,12 +50,10 @@ async function detectRunners(): Promise<Map<string, RunnerStatus>> {
 import { SessionManager } from '../sessions/manager'
 import { Scheduler } from '../sessions/scheduler'
 import { ScheduleStore } from '../store/schedules'
-import { removeSession } from '../sessions/remove'
-import { sessionLabel } from '../../../shared/sessions'
 import { TaskMentions } from '../sessions/mentions'
 import { startStallSweeper } from '../desktop/stallSweep'
 import { AgentStore } from '../store/agents'
-import { McpStore, withServer } from '../store/mcp'
+import { McpStore } from '../store/mcp'
 import { ProjectStore } from '../store/projects'
 import { ProjectRepoStore } from '../store/projectRepos'
 import { SessionStore } from '../store/sessions'
@@ -67,7 +64,6 @@ import { PlanFlow } from '../sessions/planFlow'
 import { NotionMcpAuth } from '../notion/mcpAuth'
 import { NotionMcpClient } from '../notion/mcpClient'
 import { NotionMcpPages } from '../notion/mcpPages'
-import { importNotionTask } from '../notion/importTask'
 import { NotionPush } from '../notion/sync'
 import { SkillStore } from '../store/skills'
 import { ProjectNotesStore } from '../store/projectNotes'
@@ -138,12 +134,6 @@ function requireUpdater(): Updater {
   return updater
 }
 
-/** Everything the renderer asks for is done by the person at the keyboard. */
-const YOU = { name: 'You', tone: 'you' } as const
-
-/** What Spend reads before the database is open. */
-const EMPTY_SPEND: SpendSummary = { byAgent: {}, byProject: {} }
-
 const agentStore = new AgentStore(() => runners)
 const skillStore = new SkillStore()
 const projectNotesStore = new ProjectNotesStore()
@@ -174,27 +164,6 @@ function requireSessions(): SessionStore {
   return sessionStore
 }
 
-/** Permanent removal, reached only from the archived view. */
-async function deleteSession(sessionId: string): Promise<Session | null> {
-  const removed = await removeSession(
-    {
-      sessions: requireSessions(),
-      plans: requirePlans(),
-      stopTurn: (id) => requireManager().stop(id),
-      closeTerminal: (id) => ptyManager.close(id),
-    },
-    sessionId,
-  )
-  if (removed) {
-    events.broadcast(CHANNELS.sessionsEvent, {
-      type: 'session-deleted',
-      sessionId,
-      agentId: removed.agentId,
-    })
-  }
-  return removed
-}
-
 function requireMentions(): TaskMentions {
   if (!mentions) throw new Error('task mentions are not initialised')
   return mentions
@@ -208,20 +177,6 @@ function requireProjects(): ProjectStore {
 function requireProjectRepos(): ProjectRepoStore {
   if (!projectRepoStore) throw new Error('project repository store is not initialised')
   return projectRepoStore
-}
-
-/**
- * Re-reads one project's repositories, tells every window, and answers the
- * caller with the same list.
- *
- * Both halves matter: the window that made the change needs the answer to
- * render, and the others need it because the config rail and the session
- * workspace read this list too — not only the modal that edits it.
- */
-function broadcastRepos(projectId: string): ProjectRepo[] {
-  const repos = requireProjectRepos().listByProject(projectId)
-  events.broadcast(CHANNELS.tasksEvent, { type: 'project-repos', projectId, repos })
-  return repos
 }
 
 function requireNotionSettings(): NotionSettingsStore {
@@ -423,6 +378,48 @@ export function checkForUpdatesOnLaunch(): void {
 }
 
 export function registerIpc(): void {
+  // The shell's side of the core: what the method table reads and writes.
+  // Each getter throws while starting, so an early call fails loudly.
+  const services: RosterServices = {
+    agents: agentStore,
+    skills: skillStore,
+    mcp: mcpStore,
+    projectNotes: projectNotesStore,
+    pty: ptyManager,
+    sessions: requireSessions,
+    manager: requireManager,
+    usage: () => usageStore,
+    projects: requireProjects,
+    projectRepos: requireProjectRepos,
+    tasks: requireTasks,
+    mentions: requireMentions,
+    plans: requirePlans,
+    planFlow: requirePlanFlow,
+    notionSettings: requireNotionSettings,
+    notionAuth: requireNotionAuth,
+    notionClient: () => notionMcp,
+    notionPages: requireNotionPages,
+  }
+
+  // Every core method is registered once, here, on the desktop transport.
+  // The browser server will register the same table over HTTP.
+  for (const [channel, spec] of Object.entries(rosterMethods(services))) {
+    const ctx = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): CallContext => ({
+      confirm: desktopConfirm(e.sender),
+      shell: desktopShell,
+      events,
+    })
+    if (spec.kind === 'invoke') {
+      ipcMain.handle(channel, (e, ...args: unknown[]) => spec.run(ctx(e), ...args))
+    } else {
+      ipcMain.on(channel, (e, ...args: unknown[]) => {
+        void spec.run(ctx(e), ...args)
+      })
+    }
+  }
+
+  // Desktop-only: the window chrome, native dialogs, the OS permission prompts,
+  // the updater and first-run setup. None of these belong in the core.
   ipcMain.handle(CHANNELS.desktopCheck, () => desktop.check())
   ipcMain.handle(CHANNELS.desktopRequestAccessibility, () => desktop.requestAccessibility())
   ipcMain.handle(CHANNELS.desktopTest, () => desktopTest.run())
@@ -449,42 +446,6 @@ export function registerIpc(): void {
     getRunner(runnerId)?.models() ?? [],
   )
 
-  ipcMain.handle(CHANNELS.agentsList, () => agentStore.findAll())
-  ipcMain.handle(CHANNELS.agentsGet, (_e, id: string) => agentStore.findById(id))
-  ipcMain.handle(CHANNELS.agentsCreate, (_e, input: NewAgentInput) =>
-    agentStore.create({
-      ...input,
-      // cwd deliberately not defaulted here: an omitted one means "a folder of
-      // its own", and only the store knows the id that folder is named for.
-      mcpServers: input.mcpServers ?? [],
-    }),
-  )
-  ipcMain.handle(CHANNELS.agentsUpdate, (_e, id: string, patch: AgentPatch) =>
-    agentStore.update(id, patch),
-  )
-
-  ipcMain.handle(CHANNELS.sessionsListByAgent, (_e, agentId: string) =>
-    requireSessions().listByAgent(agentId),
-  )
-  ipcMain.handle(CHANNELS.sessionsRecentByAgent, () => requireSessions().recentByAgent())
-  ipcMain.handle(CHANNELS.sessionsListAll, () => requireSessions().listAll())
-  ipcMain.handle(
-    CHANNELS.sessionsCreate,
-    (_e, agentId: string, title?: string, projectId?: string | null) =>
-      requireManager().create(agentId, title, projectId),
-  )
-  ipcMain.handle(CHANNELS.sessionsMessages, (_e, sessionId: string) =>
-    requireSessions().messages(sessionId),
-  )
-  ipcMain.handle(CHANNELS.sessionsUsage, (_e, sessionId: string) =>
-    usageStore?.forSession(sessionId) ?? null,
-  )
-  ipcMain.handle(CHANNELS.sessionsSpendSummary, () => usageStore?.summary() ?? EMPTY_SPEND)
-  ipcMain.handle(
-    CHANNELS.sessionsSend,
-    (_e, sessionId: string, prompt: string, options?: SendOptions) =>
-      requireManager().enqueue(sessionId, prompt, options ?? {}),
-  )
   ipcMain.handle(CHANNELS.voiceStatus, async () => {
     if (voiceSelection.engine === 'off') {
       return { engine: 'off', available: false, reason: voiceSelection.reason }
@@ -498,326 +459,6 @@ export function registerIpc(): void {
   ipcMain.handle(CHANNELS.voiceModelDownload, () => requireVoiceModels().download())
   ipcMain.handle(CHANNELS.voiceModelCancel, () => requireVoiceModels().cancelDownload())
   ipcMain.handle(CHANNELS.voiceModelDelete, () => requireVoiceModels().delete())
-  ipcMain.handle(CHANNELS.sessionsCancel, (_e, sessionId: string) =>
-    requireManager().cancel(sessionId),
-  )
-
-  // Archive is the way to put a session away. Permanent deletion is the
-  // archived view's job, so it refuses a session that is still active: a
-  // session has to be archived, and so not running, before it can go.
-  ipcMain.handle(CHANNELS.sessionsArchive, (_e, sessionId: string) =>
-    requireManager().setArchived(sessionId, true),
-  )
-  ipcMain.handle(CHANNELS.sessionsRestore, (_e, sessionId: string) =>
-    requireManager().setArchived(sessionId, false),
-  )
-  ipcMain.handle(CHANNELS.sessionsListArchived, () => requireSessions().listArchived())
-
-  ipcMain.handle(CHANNELS.sessionsDelete, async (e, sessionId: string) => {
-    const session = requireSessions().findById(sessionId)
-    if (!session) return false
-    if (session.archivedAt === null || session.archivedAt === undefined) {
-      throw new Error('Archive the session before deleting it.')
-    }
-
-    // A transcript is the record of turns that cost real money, so deleting
-    // it asks first, as deleting a task or a skill does.
-    const confirmed = await confirmDelete(
-      e,
-      // What the user calls it, which is what the row they clicked says.
-      sessionLabel(session),
-      'Its transcript, its plans and its spend are deleted with it. This ' +
-        'permanently removes the session and cannot be undone.',
-    )
-    if (!confirmed) return false
-
-    const removed = await deleteSession(sessionId)
-    if (!removed) return false
-    return true
-  })
-  ipcMain.handle(
-    CHANNELS.sessionsRespondToApproval,
-    (
-      _e,
-      sessionId: string,
-      approvalId: string,
-      approved: boolean,
-      answers?: Record<string, string>,
-    ) =>
-      requireManager().respondToApproval(sessionId, approvalId, {
-        approved,
-        ...(answers !== undefined ? { answers } : {}),
-      }),
-  )
-  ipcMain.handle(CHANNELS.sessionsPendingApprovals, (_e, sessionId: string) =>
-    requireManager().pendingApprovals(sessionId),
-  )
-  ipcMain.handle(CHANNELS.sessionsAllowForSession, (_e, sessionId: string, approvalId: string) =>
-    requireManager().allowForSession(sessionId, approvalId),
-  )
-
-  ipcMain.handle(CHANNELS.ptyOpen, (_e, sessionId: string, cwd: string, size: PtySize) =>
-    ptyManager.open(sessionId, cwd, size),
-  )
-  ipcMain.on(CHANNELS.ptyWrite, (_e, sessionId: string, data: string) =>
-    ptyManager.write(sessionId, data),
-  )
-  ipcMain.on(CHANNELS.ptyResize, (_e, sessionId: string, size: PtySize) =>
-    ptyManager.resize(sessionId, size),
-  )
-  ipcMain.on(CHANNELS.ptyClose, (_e, sessionId: string) => ptyManager.close(sessionId))
-
-  ipcMain.handle(CHANNELS.skillsList, () => skillStore.findAll())
-  ipcMain.handle(CHANNELS.skillsRead, (_e, path: string) => skillStore.read(path))
-  ipcMain.handle(CHANNELS.skillsWrite, (_e, path: string, contents: string) =>
-    skillStore.write(path, contents),
-  )
-
-  ipcMain.handle(CHANNELS.skillsCreate, (_e, name: string) => skillStore.create(name))
-  ipcMain.handle(CHANNELS.skillsLink, (_e, directory: string) => skillStore.link(directory))
-  ipcMain.handle(CHANNELS.skillsCreateFile, (_e, skill: string, path: string) =>
-    skillStore.createFile(skill, path),
-  )
-  ipcMain.handle(CHANNELS.skillsCreateFolder, (_e, skill: string, path: string) =>
-    skillStore.createFolder(skill, path),
-  )
-  ipcMain.handle(CHANNELS.skillsReveal, (_e, name: string) => {
-    const path = skillStore.pathOf(name)
-    // Nothing to reveal is not an error; the folder may have just been deleted.
-    if (path !== null) desktopShell.showItemInFolder(path)
-  })
-
-  ipcMain.handle(
-    CHANNELS.skillsRemove,
-    async (e, skill: string, path: string) => {
-      const confirmed = await confirmDelete(e, path, 'This moves it to the Trash.')
-      if (!confirmed) return false
-      await skillStore.remove(skill, path)
-      return true
-    },
-  )
-
-  ipcMain.handle(CHANNELS.skillsRemoveSkill, async (e, skill: string) => {
-    // A linked skill lives in a folder of the user's own; removing it removes
-    // only the link, so the dialog must not threaten their files.
-    const linked = skillStore.findAll().find((s) => s.name === skill)?.linkedFrom
-
-    const confirmed = await confirmDelete(
-      e,
-      skill,
-      linked === undefined
-        ? 'The whole skill and everything in it moves to the Trash. Agents using it will lose it.'
-        : `Only the link is removed — ${linked} stays where it is. Agents using it will lose it.`,
-      linked === undefined ? 'Delete' : 'Remove',
-    )
-    if (!confirmed) return false
-    await skillStore.removeSkill(skill)
-    return true
-  })
-
-  ipcMain.handle(CHANNELS.mcpList, () => mcpStore.findAll())
-  ipcMain.handle(
-    CHANNELS.mcpSetEnabled,
-    async (_e, server: string, agentId: string, enabled: boolean) => {
-      // Enablement is a property of the agent, so this is an agent.toml edit.
-      const agent = agentStore.findById(agentId)
-      if (!agent) throw new Error(`unknown agent "${agentId}"`)
-
-      return agentStore.update(agentId, {
-        mcpServers: withServer(agent.mcpServers, server, enabled),
-      })
-    },
-  )
-  ipcMain.handle(CHANNELS.mcpInstall, (_e, name: string, command: string) =>
-    mcpStore.install(name, command),
-  )
-  ipcMain.handle(
-    CHANNELS.mcpSave,
-    (_e, name: string, command: string, env: Record<string, string>) =>
-      mcpStore.save(name, command, env),
-  )
-
-  ipcMain.handle(CHANNELS.sessionsSetProject, (_e, sessionId: string, projectId: string | null) =>
-    requireSessions().setProject(sessionId, projectId),
-  )
-  // The store normalizes and rejects an unknown id, so the handler stays a
-  // pass-through: one place decides what a name is.
-  ipcMain.handle(CHANNELS.sessionsSetName, (_e, sessionId: string, name: string | null) =>
-    requireSessions().setName(sessionId, name),
-  )
-
-  ipcMain.handle(CHANNELS.filesReadImage, (_e, path: string) => readChatImage(path))
-
-  ipcMain.handle(CHANNELS.notionAuthStatus, () => requireNotionAuth().status())
-  ipcMain.handle(CHANNELS.notionBeginAuth, async () => {
-    if (!notionMcp) throw new Error('Notion authorization is not initialised')
-    const url = await notionMcp.beginAuthorization()
-    await desktopShell.openExternal(url)
-  })
-  ipcMain.handle(CHANNELS.notionClearAuth, () => {
-    // The transport outlives the credential otherwise, and agents proxying
-    // through it would keep using a workspace the user just disconnected.
-    notionMcp?.close()
-    requireNotionAuth().clear()
-  })
-
-  ipcMain.handle(CHANNELS.notionImportTask, (_e, input: ImportTaskInput) =>
-    importNotionTask(requireNotionPages(), requireTasks(), requireNotionSettings(), input),
-  )
-  ipcMain.handle(CHANNELS.notionStatusMap, () => requireNotionSettings().statusMap())
-  ipcMain.handle(CHANNELS.notionSaveStatusMap, (_e, map: NotionStatusMap) => {
-    requireNotionSettings().saveStatusMap(map)
-    return requireNotionSettings().statusMap()
-  })
-
-  ipcMain.handle(CHANNELS.projectsList, () => requireProjects().findAll())
-  // A default agent has to be a real one: the sweep would otherwise open
-  // sessions for an id no agent answers to.
-  const requireKnownAgent = (agentId: string | null | undefined): void => {
-    if (agentId && !agentStore.findById(agentId)) {
-      throw new Error(`no agent "${agentId}" to use as the default`)
-    }
-  }
-  ipcMain.handle(CHANNELS.projectsCreate, (_e, input: NewProjectInput) => {
-    requireKnownAgent(input.defaultAgentId)
-    return requireProjects().create(input)
-  })
-  ipcMain.handle(CHANNELS.projectsUpdate, (_e, id: string, patch: ProjectPatch) => {
-    requireKnownAgent(patch.defaultAgentId)
-    return requireProjects().update(id, patch)
-  })
-  ipcMain.handle(CHANNELS.projectsSetArchived, (_e, id: string, archived: boolean) => {
-    const project = requireProjects().setArchived(id, archived)
-    // Archiving takes a project's work off the board and out of every picker,
-    // so every window needs the new list — not just the one that clicked.
-    events.broadcast(CHANNELS.tasksEvent, { type: 'projects', projects: requireProjects().findAll() })
-    return project
-  })
-
-  ipcMain.handle(CHANNELS.projectsDelete, async (e, id: string) => {
-    const project = requireProjects().findById(id)
-    if (!project) return false
-
-    // Archiving is the reversible everyday verb; this is the one that cannot
-    // be taken back, so it asks first — as removing a skill does.
-    const confirmed = await confirmDelete(
-      e,
-      project.name,
-      'Its tasks and sessions are kept — they only lose the grouping. This cannot be undone.',
-    )
-    if (!confirmed) return false
-
-    requireProjects().delete(id)
-    // Deleting a project changes every card that referenced it, so the board
-    // needs the new list as well as the detached tasks.
-    events.broadcast(CHANNELS.tasksEvent, { type: 'projects', projects: requireProjects().findAll() })
-    return true
-  })
-
-  /**
-   * The repositories a project names.
-   *
-   * Every mutation answers with the whole list rather than the row it
-   * touched: `remove` and `reorder` both renumber their siblings, so a
-   * caller holding one row would be holding a stale position the moment it
-   * returned. The list is also broadcast, because the config rail and the
-   * workspace read it — not only the modal that edited it.
-   */
-  ipcMain.handle(CHANNELS.projectsReposList, (_e, projectId: string) =>
-    requireProjectRepos().listByProject(projectId),
-  )
-
-  ipcMain.handle(CHANNELS.projectsReposAdd, (_e, input: NewProjectRepoInput) => {
-    requireProjectRepos().add(input)
-    return broadcastRepos(input.projectId)
-  })
-
-  ipcMain.handle(CHANNELS.projectsReposUpdate, (_e, id: string, patch: ProjectRepoPatch) => {
-    const repo = requireProjectRepos().update(id, patch)
-    return broadcastRepos(repo.projectId)
-  })
-
-  ipcMain.handle(CHANNELS.projectsReposRemove, (_e, id: string) => {
-    // `remove` answers with the project the row belonged to, because once it
-    // is deleted there is nothing left to ask which list to re-broadcast.
-    const projectId = requireProjectRepos().remove(id)
-    return projectId === null ? [] : broadcastRepos(projectId)
-  })
-
-  ipcMain.handle(
-    CHANNELS.projectsReposReorder,
-    (_e, projectId: string, orderedIds: string[]) => {
-      requireProjectRepos().reorder(projectId, orderedIds)
-      return broadcastRepos(projectId)
-    },
-  )
-
-  ipcMain.handle(CHANNELS.projectsReadNotes, (_e, id: string) => projectNotesStore.read(id))
-  ipcMain.handle(CHANNELS.projectsWriteNotes, (_e, id: string, contents: string) =>
-    projectNotesStore.write(id, contents),
-  )
-
-  ipcMain.handle(CHANNELS.tasksList, () => requireTasks().findAll())
-  ipcMain.handle(CHANNELS.tasksCreate, (_e, input: NewTaskInput) => requireTasks().create(input))
-  ipcMain.handle(CHANNELS.tasksApply, (_e, taskId: string, change: TaskChange) => {
-    // The actor is decided here, never sent from the renderer — otherwise a
-    // change could be logged as though an agent had made it.
-    return requireTasks().apply(taskId, change, YOU).task
-  })
-  ipcMain.handle(CHANNELS.tasksDelete, async (e, taskId: string) => {
-    const task = requireTasks().findById(taskId)
-    if (!task) return false
-
-    // A task has no archive to fall back on the way a project does, and its
-    // comments and history go with it through the foreign key — so this asks
-    // first, as deleting a project or a skill does.
-    const confirmed = await confirmDelete(
-      e,
-      task.title,
-      'Its comments and history go with it. This cannot be undone.',
-    )
-    if (!confirmed) return false
-
-    requireTasks().delete(taskId)
-    return true
-  })
-  ipcMain.handle(CHANNELS.tasksComments, (_e, taskId: string) => requireTasks().comments(taskId))
-  ipcMain.handle(CHANNELS.tasksComment, (_e, taskId: string, text: string) => {
-    const comment = requireTasks().comment(taskId, {
-      author: YOU.name,
-      tone: YOU.tone,
-      text,
-    })
-
-    // Deliberately not awaited: a turn runs for as long as the agent takes,
-    // and posting a comment must not wait for it. A failure reaches the
-    // thread as a comment rather than as a rejection here.
-    void requireMentions().dispatch(taskId, text)
-
-    return comment
-  })
-
-  ipcMain.handle(CHANNELS.tasksSessions, (_e, taskId: string) =>
-    requireSessions().linksForTask(taskId),
-  )
-
-  ipcMain.handle(CHANNELS.plansListBySession, (_e, sessionId: string) =>
-    requirePlans().listBySession(sessionId),
-  )
-  ipcMain.handle(CHANNELS.plansRead, (_e, planId: string): PlanDocument => {
-    const plans = requirePlans()
-    const plan = plans.findById(planId)
-    if (!plan) throw new Error(`unknown plan "${planId}"`)
-    return { plan, body: plans.body(planId) }
-  })
-  ipcMain.handle(CHANNELS.plansComments, (_e, planId: string) => requirePlans().comments(planId))
-  // Both of these start a turn on the session that wrote the plan; the
-  // sequencing around a still-blocked ExitPlanMode lives in PlanFlow.
-  ipcMain.handle(CHANNELS.plansSubmit, (_e, planId: string, text: string, quote?: string) =>
-    requirePlanFlow().submit(planId, text, quote),
-  )
-  ipcMain.handle(CHANNELS.plansApprove, (_e, planId: string) => requirePlanFlow().approve(planId))
-
   ipcMain.handle(CHANNELS.setupState, () => setup)
   ipcMain.handle(CHANNELS.setupDismiss, async () => {
     setup = await dismissSetup()
@@ -868,20 +509,6 @@ export function registerIpc(): void {
 
     return result.canceled ? null : (result.filePaths[0] ?? null)
   })
-}
-
-/**
- * Asks before destroying something. Lives in the main process so a caller in
- * the renderer cannot skip it, and defaults to Cancel so that dismissing the
- * dialog never deletes anything.
- */
-async function confirmDelete(
-  event: Electron.IpcMainInvokeEvent,
-  name: string,
-  detail: string,
-  verb = 'Delete',
-): Promise<boolean> {
-  return confirmDestructive(desktopConfirm(event.sender), { name, detail, verb })
 }
 
 export function disposeStores(): void {
