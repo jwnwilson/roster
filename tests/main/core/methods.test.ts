@@ -140,4 +140,16 @@ describe('core method table', () => {
       'session store is not initialised',
     )
   })
+
+  it('returns the sign-in URL it opened, so a browser shell can navigate to it', async () => {
+    const { context, } = ctx()
+    const services = fakeServices({
+      notionClient: () => ({ beginAuthorization: vi.fn(async () => 'https://mcp.notion.com/authorize?x=1'), close: vi.fn() }),
+    })
+
+    const url = await rosterMethods(services)[CHANNELS.notionBeginAuth]!.run(context)
+
+    expect(url).toBe('https://mcp.notion.com/authorize?x=1')
+    expect(context.shell.openExternal).toHaveBeenCalledWith('https://mcp.notion.com/authorize?x=1')
+  })
 })

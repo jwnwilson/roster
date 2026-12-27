@@ -18,6 +18,8 @@ export default defineConfig({
         input: {
           index: resolve('electron/main/index.ts'),
           mcpStdio: resolve('electron/main/runners/mcpStdio.ts'),
+          // The browser server: `npm run dev:web` runs this bundle under Electron's Node.
+          server: resolve('electron/main/server/run.ts'),
         },
         output: { entryFileNames: '[name].js' },
       },

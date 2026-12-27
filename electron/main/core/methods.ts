@@ -274,6 +274,9 @@ export function rosterMethods(s: RosterServices): Readonly<Record<string, Method
       if (!client) throw new Error('Notion authorization is not initialised')
       const url = await client.beginAuthorization()
       await ctx.shell.openExternal(url)
+      // The browser shell cannot open a tab on the person's machine, so it
+      // navigates to this URL itself. The desktop ignores it.
+      return url
     }),
     [CHANNELS.notionClearAuth]: invoke(() => {
       // The transport outlives the credential otherwise, and agents proxying
