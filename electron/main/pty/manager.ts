@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { spawn, type IPty } from 'node-pty'
 
 export interface PtySize {
@@ -28,10 +29,20 @@ function trimScrollback(text: string): string {
   return text.length <= MAX_SCROLLBACK ? text : text.slice(text.length - MAX_SCROLLBACK)
 }
 
-/** Falls back sensibly when SHELL is unset, as it is under a launched .app. */
-function defaultShell(): string {
-  if (process.platform === 'win32') return process.env['COMSPEC'] ?? 'powershell.exe'
-  return process.env['SHELL'] ?? '/bin/zsh'
+/**
+ * Falls back sensibly when SHELL is unset, as it is under a launched .app or a
+ * container. macOS keeps zsh, the desktop default. Elsewhere a Linux host has
+ * no zsh to assume: bash, then sh, which every image ships.
+ */
+export function defaultShell(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (path: string) => boolean = existsSync,
+): string {
+  if (platform === 'win32') return env['COMSPEC'] ?? 'powershell.exe'
+  if (env['SHELL']) return env['SHELL']
+  if (platform === 'darwin') return '/bin/zsh'
+  return exists('/bin/bash') ? '/bin/bash' : '/bin/sh'
 }
 
 /**
