@@ -150,8 +150,10 @@ export function rosterMethods(s: RosterServices): Readonly<Record<string, Method
     [CHANNELS.sessionsListByAgent]: invoke((_c, agentId: string) => s.sessions().listByAgent(agentId)),
     [CHANNELS.sessionsRecentByAgent]: invoke(() => s.sessions().recentByAgent()),
     [CHANNELS.sessionsListAll]: invoke(() => s.sessions().listAll()),
-    [CHANNELS.sessionsCreate]: invoke((_c, agentId: string, title?: string, projectId?: string | null) =>
-      s.manager().create(agentId, title, projectId),
+    // A browser sends an omitted title as null, which is not the same as
+    // undefined: only undefined takes the default title.
+    [CHANNELS.sessionsCreate]: invoke((_c, agentId: string, title?: string | null, projectId?: string | null) =>
+      s.manager().create(agentId, title ?? undefined, projectId),
     ),
     [CHANNELS.sessionsMessages]: invoke((_c, sessionId: string) => s.sessions().messages(sessionId)),
     [CHANNELS.sessionsUsage]: invoke((_c, sessionId: string) => s.usage()?.forSession(sessionId) ?? null),

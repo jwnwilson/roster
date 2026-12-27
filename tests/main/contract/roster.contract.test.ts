@@ -109,13 +109,21 @@ async function webSubject(): Promise<Subject> {
   })
   const answer = { approve: true }
   let opened: Promise<void> = Promise.resolve()
+  // Once the test has closed the server, the client's reconnects get an inert
+  // socket: nothing listens any more, and the retries must stop with the test.
+  let closed = false
+  const inert: SocketLike = { onopen: null, onmessage: null, onclose: null, send: () => undefined, close: () => undefined }
+  let live: WebSocket | null = null
   const api = createWebApi({
     origin: `http://127.0.0.1:${port}`,
     confirm: async () => answer.approve,
     askFolder: async () => null,
     tabs: { open: () => null, navigate: () => undefined, discard: () => undefined },
     createSocket: (url) => {
+      if (closed) return inert
       const socket = new WebSocket(url, { headers: { origin: `http://localhost:${port}` } })
+      live = socket
+      socket.on('error', () => undefined)
       opened = new Promise<void>((resolveOpen) => socket.once('open', () => resolveOpen()))
       return socket as unknown as SocketLike
     },
@@ -127,6 +135,8 @@ async function webSubject(): Promise<Subject> {
     answer,
     ready: opened,
     close: async () => {
+      closed = true
+      live?.close()
       await running.close()
       await rm(renderer, { recursive: true, force: true })
     },
@@ -254,6 +264,13 @@ describe.each(Object.keys(SUBJECTS) as Array<keyof typeof SUBJECTS>)('the %s ada
     await expect(output).resolves.toMatchObject({ sessionId: session })
     api().pty.close(session)
   }, 20_000)
+
+  test('opens a session with the default title when only the agent is named', async () => {
+    const session = await api().sessions.create('tech-lead')
+
+    expect(session).toMatchObject({ agentId: 'tech-lead', title: 'New session' })
+    await api().sessions.remove(session.id).catch(() => undefined)
+  })
 
   test('lists the skills the library holds', async () => {
     expect(Array.isArray(await api().skills.list())).toBe(true)

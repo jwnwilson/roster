@@ -152,4 +152,14 @@ describe('core method table', () => {
     expect(url).toBe('https://mcp.notion.com/authorize?x=1')
     expect(context.shell.openExternal).toHaveBeenCalledWith('https://mcp.notion.com/authorize?x=1')
   })
+
+  it('opens a session with the default title when the caller sends null for it, as JSON does for undefined', async () => {
+    const { context } = ctx()
+    const create = vi.fn(() => ({ id: 's1' }))
+    const services = fakeServices({ manager: () => ({ create }) })
+
+    await rosterMethods(services)[CHANNELS.sessionsCreate]!.run(context, 'a1', null, null)
+
+    expect(create).toHaveBeenCalledWith('a1', undefined, null)
+  })
 })
