@@ -26,18 +26,13 @@ import type { PlanStore } from './store/plans'
 import type { NotionSettingsStore } from './store/notionSettings'
 import type { SkillStore } from './store/skills'
 import type { UsageStore } from './store/usage'
-import type { PtyManager } from '../pty/manager'
-import type { SessionManager } from '../sessions/manager'
-import type { TaskMentions } from '../sessions/mentions'
-import type { PlanFlow } from '../sessions/planFlow'
 import { removeSession } from './sessions/remove'
-import type { NotionMcpAuth } from '../notion/mcpAuth'
-import type { NotionMcpClient } from '../notion/mcpClient'
-import type { NotionMcpPages } from '../notion/mcpPages'
 import { importNotionTask } from './notion/importTask'
 import { readChatImage } from './images/readChatImage'
 import { confirmDestructive } from './confirm'
 import type { ConfirmPort, EventSink, ShellPort } from './ports'
+import type { NotionAuthPort, NotionClientPort, PlanFlowPort, SessionRuns, TaskMentionsPort, Terminals } from './services'
+import type { NotionPages } from './notion/pages'
 
 /** Per call: who is asking, and the shell's way of asking them a question. */
 export interface CallContext {
@@ -55,22 +50,22 @@ export interface RosterServices {
   readonly skills: SkillStore
   readonly mcp: McpStore
   readonly projectNotes: ProjectNotesStore
-  readonly pty: PtyManager
+  readonly pty: Terminals
   sessions(): SessionStore
-  manager(): SessionManager
+  manager(): SessionRuns
   /** Null until the usage database is open; spend reads empty before then. */
   usage(): UsageStore | null
   projects(): ProjectStore
   projectRepos(): ProjectRepoStore
   tasks(): TaskStore
-  mentions(): TaskMentions
+  mentions(): TaskMentionsPort
   plans(): PlanStore
-  planFlow(): PlanFlow
+  planFlow(): PlanFlowPort
   notionSettings(): NotionSettingsStore
-  notionAuth(): NotionMcpAuth
+  notionAuth(): NotionAuthPort
   /** Null until Notion is initialised; only disconnecting tolerates that. */
-  notionClient(): NotionMcpClient | null
-  notionPages(): NotionMcpPages
+  notionClient(): NotionClientPort | null
+  notionPages(): NotionPages
 }
 
 export interface MethodSpec {
