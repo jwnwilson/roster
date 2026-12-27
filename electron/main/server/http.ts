@@ -74,10 +74,11 @@ export function createRosterServer(options: RosterServerOptions): {
   const allowedHosts = new Set(options.allowedHosts)
   const allowedOrigins = new Set(options.allowedOrigins)
 
-  const ctxFor = (presented: string | undefined): CallContext => ({
+  const ctxFor = (presented: string | undefined, owner: string | null = null): CallContext => ({
     confirm: webConfirm(options.confirmations, presented),
     shell: options.shell,
     events: options.events,
+    owner,
   })
 
   /** A request from a page that is not ours, or under an unexpected host name, is refused. */
@@ -106,14 +107,16 @@ export function createRosterServer(options: RosterServerOptions): {
     if (url.pathname.startsWith('/rpc/')) {
       if (request.method !== 'POST') return sendJson(response, 405, { error: 'Use POST.' })
       const channel = decodeURIComponent(url.pathname.slice('/rpc/'.length))
+      let owner: string | null = null
       if (options.auth) {
         const session = options.auth.sessionOf(request)
         if (!session) return sendJson(response, 401, { error: 'Sign in first.' })
         if (request.headers[CSRF_HEADER] !== session.csrf) {
           return sendJson(response, 403, { error: 'The request did not come from this session.' })
         }
+        owner = session.email
       }
-      return rpc(request, response, channel)
+      return rpc(request, response, channel, owner)
     }
     if (url.pathname === '/api/version') return sendJson(response, 200, { version: options.version })
     if (options.oauthRoute(request, response)) return
@@ -123,7 +126,7 @@ export function createRosterServer(options: RosterServerOptions): {
     return serveRenderer(response, url.pathname)
   }
 
-  async function rpc(request: IncomingMessage, response: ServerResponse, channel: string): Promise<void> {
+  async function rpc(request: IncomingMessage, response: ServerResponse, channel: string, owner: string | null): Promise<void> {
     const spec = options.methods[channel]
     if (!spec) return sendJson(response, 404, { error: `Unknown method ${channel}.` })
     if (!String(request.headers['content-type'] ?? '').startsWith('application/json')) {
@@ -135,7 +138,7 @@ export function createRosterServer(options: RosterServerOptions): {
 
     const presented = request.headers[CONFIRMATION_HEADER]
     try {
-      const result = await spec.run(ctxFor(typeof presented === 'string' ? presented : undefined), ...args)
+      const result = await spec.run(ctxFor(typeof presented === 'string' ? presented : undefined, owner), ...args)
       return sendJson(response, 200, { result: result ?? null })
     } catch (cause) {
       if (cause instanceof ConfirmationRequired) {

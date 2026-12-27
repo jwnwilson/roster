@@ -15,6 +15,11 @@ const SWEEP_MIGRATION = MIGRATIONS.findIndex(
   (sql) => sql.includes("'default-progress-sweep'") && sql.includes('INSERT INTO schedules'),
 )
 
+// The migration that rewrites the sweep to ask through request_user_decision, found by its contents.
+const REWORD_MIGRATION = MIGRATIONS.findIndex(
+  (sql) => sql.includes('request_user_decision') && sql.includes('UPDATE schedules'),
+)
+
 let db: Db | null = null
 
 afterEach(() => {
@@ -92,7 +97,7 @@ describe('the default sweep asks the user through request_user_decision', () => 
     db = new Database(':memory:')
     // Everything up to the version before this change: the default sweep is
     // created at its old wording.
-    const BEFORE = MIGRATIONS.length - 2
+    const BEFORE = REWORD_MIGRATION
     for (const sql of MIGRATIONS.slice(0, BEFORE)) db.exec(sql)
     db.pragma(`user_version = ${BEFORE}`)
     const messageOf = () =>

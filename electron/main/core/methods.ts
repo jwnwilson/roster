@@ -39,6 +39,12 @@ export interface CallContext {
   readonly confirm: ConfirmPort
   readonly shell: ShellPort
   readonly events: EventSink
+  /**
+   * The signed-in person making the call, when sign-in is on. Null on the
+   * desktop and for background work. New sessions record it, and the default
+   * session lists show only that person's sessions.
+   */
+  readonly owner?: string | null
 }
 
 /**
@@ -147,13 +153,15 @@ export function rosterMethods(s: RosterServices): Readonly<Record<string, Method
     ),
     [CHANNELS.agentsUpdate]: invoke((_c, id: string, patch: AgentPatch) => s.agents.update(id, patch)),
 
-    [CHANNELS.sessionsListByAgent]: invoke((_c, agentId: string) => s.sessions().listByAgent(agentId)),
-    [CHANNELS.sessionsRecentByAgent]: invoke(() => s.sessions().recentByAgent()),
-    [CHANNELS.sessionsListAll]: invoke(() => s.sessions().listAll()),
+    [CHANNELS.sessionsListByAgent]: invoke((ctx, agentId: string) =>
+      s.sessions().listByAgent(agentId, ctx.owner ?? undefined),
+    ),
+    [CHANNELS.sessionsRecentByAgent]: invoke((ctx) => s.sessions().recentByAgent(4, ctx.owner ?? undefined)),
+    [CHANNELS.sessionsListAll]: invoke((ctx) => s.sessions().listAll(ctx.owner ?? undefined)),
     // A browser sends an omitted title as null, which is not the same as
     // undefined: only undefined takes the default title.
-    [CHANNELS.sessionsCreate]: invoke((_c, agentId: string, title?: string | null, projectId?: string | null) =>
-      s.manager().create(agentId, title ?? undefined, projectId),
+    [CHANNELS.sessionsCreate]: invoke((ctx, agentId: string, title?: string | null, projectId?: string | null) =>
+      s.manager().create(agentId, title ?? undefined, projectId, ctx.owner ?? null),
     ),
     [CHANNELS.sessionsMessages]: invoke((_c, sessionId: string) => s.sessions().messages(sessionId)),
     [CHANNELS.sessionsUsage]: invoke((_c, sessionId: string) => s.usage()?.forSession(sessionId) ?? null),

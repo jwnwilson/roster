@@ -282,14 +282,14 @@ export class SessionManager {
    * decides. See resolveSessionProject for what happens to a default that no
    * longer resolves.
    */
-  create(agentId: string, title = 'New session', projectId?: string | null): Session {
+  create(agentId: string, title = 'New session', projectId?: string | null, owner?: string | null): Session {
     const resolved = resolveSessionProject({
       ...(projectId !== undefined ? { explicit: projectId } : {}),
       agent: this.agents.findById(agentId),
       ...(this.board ? { projects: this.board.projects } : {}),
     })
 
-    return this.sessions.create({ agentId, title, origin: 'you', projectId: resolved })
+    return this.sessions.create({ agentId, title, origin: 'you', projectId: resolved, owner: owner ?? null })
   }
 
   /**

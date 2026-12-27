@@ -126,6 +126,8 @@ export type SessionOrigin = 'you' | 'agent'
 export interface Session {
   id: string
   agentId: string
+  /** Who created it, when a person was signed in. Null for desktop sessions. */
+  owner?: string | null
   title: string
   /**
    * What you call this session, given by hand from the config rail. Null

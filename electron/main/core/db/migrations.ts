@@ -622,4 +622,11 @@ export const MIGRATIONS: readonly string[] = [
      SET message = 'Progress check on your active tasks. For each task listed below, make progress if you can: continue the work. If you are blocked on something only the user can do, such as a review that needs their sign-off, a choice only they can make, or testing the app, call the request_user_decision tool with a clear question and the options. Do not wait silently and do not just note the block in a comment. Do not approve or merge anything in review.'
    WHERE id = 'default-progress-sweep' AND target = 'agents_with_active_tasks';
   `,
+
+  // Who created each session. Null for sessions made before there was a
+  // sign-in, and for sessions made on the desktop, which has no signed-in person.
+  `
+  ALTER TABLE sessions ADD COLUMN owner TEXT;
+  CREATE INDEX ix_sessions_owner ON sessions (owner, created_at);
+  `,
 ]

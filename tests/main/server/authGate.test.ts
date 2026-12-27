@@ -15,6 +15,7 @@ import { startFakeIssuer, type FakeIssuer } from './fakeIssuer'
 const CLIENT_ID = 'roster-web'
 const CLIENT_SECRET = 'shh-secret'
 const ALLOWED = 'noel@example.com'
+const TEAM = 'team@example.com'
 
 let tenant: FakeIssuer
 let home: string
@@ -60,7 +61,7 @@ beforeEach(async () => {
     version: '0.0.0-gate',
     issuer: tenant.issuer,
     clientSecret: CLIENT_SECRET,
-    auth: { domain: 'tenant.example', clientId: CLIENT_ID, clientSecretFile: '/unused', allowedEmails: [ALLOWED] },
+    auth: { domain: 'tenant.example', clientId: CLIENT_ID, clientSecretFile: '/unused', allowedEmails: [ALLOWED, TEAM] },
   })
 })
 
@@ -209,5 +210,28 @@ describe('signing out', () => {
     expect(out.headers.get('set-cookie')).toMatch(/Max-Age=0/)
 
     expect((await rpc('agents:list', { cookie: who.cookie, 'x-roster-csrf': who.csrf })).status).toBe(401)
+  }, 30_000)
+})
+
+describe('sessions in a shared store', () => {
+  test('a session is recorded against the person who created it, and the default list shows only that person’s', async () => {
+    const noel = await signIn()
+    const team = await signIn(TEAM)
+    if (!isSignedIn(noel) || !isSignedIn(team)) throw new Error('both sign-ins should have succeeded')
+
+    const created = await rpc('sessions:create', { cookie: noel.cookie, 'x-roster-csrf': noel.csrf }, ['tech-lead', 'Mine'])
+    const { result } = (await created.json()) as { result: { id: string; owner: string } }
+    const sessionId = result.id
+    expect(result.owner).toBe(ALLOWED)
+
+    const noelGrid = (await (await rpc('sessions:listAll', { cookie: noel.cookie, 'x-roster-csrf': noel.csrf })).json()) as {
+      result: Record<string, Array<{ id: string }>>
+    }
+    const teamGrid = (await (await rpc('sessions:listAll', { cookie: team.cookie, 'x-roster-csrf': team.csrf })).json()) as {
+      result: Record<string, Array<{ id: string }>>
+    }
+
+    expect(noelGrid.result['tech-lead']?.map((s) => s.id)).toContain(sessionId)
+    expect(teamGrid.result['tech-lead']?.map((s) => s.id) ?? []).not.toContain(sessionId)
   }, 30_000)
 })

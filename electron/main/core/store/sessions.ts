@@ -23,6 +23,7 @@ interface SessionRow {
   runner_session_id: string | null
   project_id: string | null
   task_id: string | null
+  owner: string | null
   last_nudged_at: number | null
   workspace_root: string | null
   archived_at: number | null
@@ -61,6 +62,8 @@ export interface CreateSessionInput {
    * the store files what it is told and infers nothing.
    */
   projectId?: string | null
+  /** Who is creating it, when a person is signed in. Null on the desktop. */
+  owner?: string | null
 }
 
 /**
@@ -97,6 +100,7 @@ export class SessionStore {
       // Active until somebody puts it away; see setArchived.
       archivedAt: null,
       createdAt: Date.now(),
+      owner: input.owner ?? null,
       ...(input.from
         ? {
             from: input.from.label,
@@ -113,8 +117,8 @@ export class SessionStore {
       .prepare(
         `INSERT INTO sessions
            (id, agent_id, title, name, origin, from_agent_id, from_session_id, from_label,
-            status, runner_session_id, project_id, task_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            status, runner_session_id, project_id, task_id, created_at, owner)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         session.id,
@@ -130,6 +134,7 @@ export class SessionStore {
         session.projectId,
         input.taskId ?? null,
         session.createdAt,
+        session.owner ?? null,
       )
 
     return session
@@ -139,12 +144,13 @@ export class SessionStore {
    * The sessions an agent still has out in the open. Archived ones are read
    * with listArchived, and only there.
    */
-  listByAgent(agentId: string): Session[] {
+  listByAgent(agentId: string, owner?: string): Session[] {
     const rows = this.db
-      .prepare<[string], SessionRow>(
-        'SELECT * FROM sessions WHERE agent_id = ? AND archived_at IS NULL ORDER BY created_at ASC',
+      .prepare<[string, string | null, string | null], SessionRow>(
+        `SELECT * FROM sessions WHERE agent_id = ? AND archived_at IS NULL
+           AND (? IS NULL OR owner = ?) ORDER BY created_at ASC`,
       )
-      .all(agentId)
+      .all(agentId, owner ?? null, owner ?? null)
 
     return rows.map(toSession)
   }
@@ -153,12 +159,13 @@ export class SessionStore {
    * Every session, grouped by agent. The grid needs all of them at once; a
    * call per card would be a query per agent on every render.
    */
-  listAll(): Record<string, Session[]> {
+  listAll(owner?: string): Record<string, Session[]> {
     const rows = this.db
-      .prepare<[], SessionRow>(
-        'SELECT * FROM sessions WHERE archived_at IS NULL ORDER BY agent_id, created_at ASC',
+      .prepare<[string | null, string | null], SessionRow>(
+        `SELECT * FROM sessions WHERE archived_at IS NULL
+           AND (? IS NULL OR owner = ?) ORDER BY agent_id, created_at ASC`,
       )
-      .all()
+      .all(owner ?? null, owner ?? null)
 
     const byAgent: Record<string, Session[]> = {}
     for (const row of rows) (byAgent[row.agent_id] ??= []).push(toSession(row))
@@ -368,9 +375,9 @@ export class SessionStore {
    * One query for the whole roster: a card per agent would otherwise mean a
    * query per agent on every grid render.
    */
-  recentByAgent(limitPerAgent = 4): Record<string, TranscriptLine[]> {
+  recentByAgent(limitPerAgent = 4, owner?: string): Record<string, TranscriptLine[]> {
     const rows = this.db
-      .prepare<[], RecentRow>(
+      .prepare<[string | null, string | null], RecentRow>(
         `WITH latest AS (
            SELECT s.agent_id, m.session_id,
                   ROW_NUMBER() OVER (
@@ -379,6 +386,7 @@ export class SessionStore {
              FROM messages m
              JOIN sessions s ON s.id = m.session_id
             WHERE s.archived_at IS NULL
+              AND (? IS NULL OR s.owner = ?)
          ),
          chosen AS (
            SELECT agent_id, session_id FROM latest WHERE recency = 1
@@ -388,7 +396,7 @@ export class SessionStore {
            JOIN messages m ON m.session_id = c.session_id
           ORDER BY c.agent_id, m.created_at DESC, m.rowid DESC`,
       )
-      .all()
+      .all(owner ?? null, owner ?? null)
 
     const byAgent: Record<string, TranscriptLine[]> = {}
 
@@ -522,6 +530,7 @@ function toSession(row: SessionRow): Session {
     lastNudgedAt: row.last_nudged_at,
     workspaceRoot: row.workspace_root,
     archivedAt: row.archived_at,
+    owner: row.owner,
   }
 }
 

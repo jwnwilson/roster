@@ -19,7 +19,7 @@ export interface ApprovalAnswer {
 
 /** Drives sessions: creating, sending, cancelling, archiving and approvals. */
 export interface SessionRuns {
-  create(agentId: string, title?: string, projectId?: string | null): Session
+  create(agentId: string, title?: string, projectId?: string | null, owner?: string | null): Session
   enqueue(sessionId: string, prompt: string, options?: SendOptions): void
   cancel(sessionId: string): void
   /** Stops a session's turn and waits for it to halt; a permanent delete starts here. */
