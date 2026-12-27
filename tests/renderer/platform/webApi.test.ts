@@ -268,20 +268,47 @@ describe('Notion sign-in', () => {
 })
 
 describe('installPlatform', () => {
-  test('keeps the preload bridge when the desktop app already provided one', () => {
+  const session = (body: unknown) => vi.fn(async () => json(200, body)) as unknown as typeof fetch
+
+  test('keeps the preload bridge when the desktop app already provided one', async () => {
     const preload = {} as RosterApi
     const target: { roster?: RosterApi } = { roster: preload }
 
-    installPlatform(target, 'http://localhost:7878')
+    await installPlatform({ target, origin: 'http://localhost:7878', fetch: session({ auth: false, authenticated: true, csrf: null }) })
 
     expect(target.roster).toBe(preload)
   })
 
-  test('installs the browser bridge when there is none', () => {
+  test('installs the browser bridge when there is none', async () => {
     const target: { roster?: RosterApi } = {}
 
-    installPlatform(target, 'http://localhost:7878')
+    await installPlatform({ target, origin: 'http://localhost:7878', fetch: session({ auth: false, authenticated: true, csrf: null }) })
 
     expect(target.roster?.agents.list).toEqual(expect.any(Function))
+  })
+
+  test('sends a visitor who is not signed in to sign-in, and installs nothing', async () => {
+    const target: { roster?: RosterApi } = {}
+    const redirect = vi.fn()
+
+    await installPlatform({ target, origin: 'http://localhost:7878', fetch: session({ auth: true, authenticated: false, csrf: null }), redirect })
+
+    expect(redirect).toHaveBeenCalledWith('/auth/login')
+    expect(target.roster).toBeUndefined()
+  })
+
+  test('gives the bridge the session CSRF value, which every request then carries', async () => {
+    const target: { roster?: RosterApi } = {}
+    const fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith('/api/session')
+        ? json(200, { auth: true, authenticated: true, email: 'noel@example.com', csrf: 'csrf-1' })
+        : json(200, { result: [] }),
+    ) as unknown as typeof globalThis.fetch
+
+    await installPlatform({ target, origin: 'http://localhost:7878', fetch })
+    await target.roster?.agents.list()
+
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find((c) => String(c[0]).includes('/rpc/'))
+    expect((call?.[1] as RequestInit).headers).toMatchObject({ 'x-roster-csrf': 'csrf-1' })
   })
 })

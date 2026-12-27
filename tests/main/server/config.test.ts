@@ -65,16 +65,32 @@ describe('parseServerConfig', () => {
     ).toThrow(/origin/)
   })
 
-  test('refuses Auth0 settings until sign-in is built, rather than serving unauthenticated', () => {
+  test('reads Auth0 settings when all three are given, with the allow-list they need', () => {
+    const config = parseServerConfig({
+      ROSTER_HOME: HOME,
+      ROSTER_AUTH0_DOMAIN: 'tenant.eu.auth0.com',
+      ROSTER_AUTH0_CLIENT_ID: 'abc',
+      ROSTER_AUTH0_CLIENT_SECRET_FILE: '/run/secrets/auth0',
+      ROSTER_ALLOWED_EMAILS: 'a@example.com',
+    })
+
+    expect(config.auth).toEqual({
+      domain: 'tenant.eu.auth0.com',
+      clientId: 'abc',
+      clientSecretFile: '/run/secrets/auth0',
+      allowedEmails: ['a@example.com'],
+    })
+  })
+
+  test('refuses Auth0 settings with no allow-list, because nobody could be let in safely', () => {
     expect(() =>
       parseServerConfig({
         ROSTER_HOME: HOME,
         ROSTER_AUTH0_DOMAIN: 'tenant.eu.auth0.com',
         ROSTER_AUTH0_CLIENT_ID: 'abc',
         ROSTER_AUTH0_CLIENT_SECRET_FILE: '/run/secrets/auth0',
-        ROSTER_ALLOWED_EMAILS: 'a@example.com',
       }),
-    ).toThrow(/not available in this build/)
+    ).toThrow(/ROSTER_ALLOWED_EMAILS/)
   })
 
   test('the email allow-list is read, trimmed and lower-cased, and empty entries dropped', () => {

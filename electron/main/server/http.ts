@@ -7,6 +7,7 @@ import type { PendingConfirmations } from '../core/confirm'
 import type { ShellPort } from '../core/ports'
 import { ConfirmationRequired, webConfirm } from './confirm'
 import type { EventHub } from './events'
+import { CSRF_HEADER, type AuthGate } from './authRoutes'
 
 /** Largest JSON body accepted. Images travel by path, so this only bounds chat text and drafts. */
 const MAX_BODY_BYTES = 20 * 1024 * 1024
@@ -29,6 +30,8 @@ export interface RosterServerOptions {
   allowedOrigins: readonly string[]
   /** Answers Notion's redirect while a sign-in is open. */
   oauthRoute: (request: IncomingMessage, response: ServerResponse) => boolean
+  /** Sign-in. Absent, the server is open to whoever can reach it: the local app. */
+  auth?: AuthGate
 }
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -95,9 +98,21 @@ export function createRosterServer(options: RosterServerOptions): {
     if (refused(request)) return sendJson(response, 403, { error: 'Request refused.' })
     const url = new URL(request.url ?? '/', 'http://roster.local')
 
+    if (options.auth && (await options.auth.route(request, response, url))) return
+    if (url.pathname === '/api/session') {
+      return sendJson(response, 200, { auth: false, authenticated: true, email: null, csrf: null })
+    }
+
     if (url.pathname.startsWith('/rpc/')) {
       if (request.method !== 'POST') return sendJson(response, 405, { error: 'Use POST.' })
       const channel = decodeURIComponent(url.pathname.slice('/rpc/'.length))
+      if (options.auth) {
+        const session = options.auth.sessionOf(request)
+        if (!session) return sendJson(response, 401, { error: 'Sign in first.' })
+        if (request.headers[CSRF_HEADER] !== session.csrf) {
+          return sendJson(response, 403, { error: 'The request did not come from this session.' })
+        }
+      }
       return rpc(request, response, channel)
     }
     if (url.pathname === '/api/version') return sendJson(response, 200, { version: options.version })
@@ -133,7 +148,7 @@ export function createRosterServer(options: RosterServerOptions): {
   const sockets = new WebSocketServer({ noServer: true })
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url ?? '/', 'http://roster.local')
-    if (url.pathname !== '/events' || refused(request)) {
+    if (url.pathname !== '/events' || refused(request) || (options.auth && !options.auth.sessionOf(request))) {
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       socket.destroy()
       return

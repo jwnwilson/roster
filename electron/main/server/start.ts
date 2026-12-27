@@ -7,6 +7,10 @@ import { startRoster } from '../host/roster'
 import { EventHub } from './events'
 import { createRosterServer } from './http'
 import { OAuthRedirects } from './callback'
+import { OidcSession } from './auth'
+import type { AuthSettings } from './config'
+import { createAuthGate, type AuthGate } from './authRoutes'
+import { readFileSync } from 'node:fs'
 import { fileSecretBox } from './secretBox'
 
 export interface RosterServerConfig {
@@ -21,6 +25,12 @@ export interface RosterServerConfig {
   version: string
   /** The sealed-credentials key file. Defaults to secret.key under ROSTER_HOME. */
   secretKeyFile?: string
+  /** Sign-in through Auth0. Absent, the server runs open: the local app. */
+  auth?: AuthSettings
+  /** Tests may stand in for the tenant's client secret; deployments read it from the file. */
+  clientSecret?: string
+  /** Tests may point the tenant at a local issuer. */
+  issuer?: string
 }
 
 export interface RunningRosterServer {
@@ -75,6 +85,19 @@ export async function startRosterServer(config: RosterServerConfig): Promise<Run
     notionCallbackListener: oauth.listen,
   })
 
+  const auth: AuthGate | undefined = config.auth
+    ? createAuthGate({
+        publicOrigin: config.publicOrigin,
+        oidc: new OidcSession({
+          issuer: config.issuer ?? `https://${config.auth.domain}/`,
+          clientId: config.auth.clientId,
+          clientSecret: config.clientSecret ?? readFileSync(config.auth.clientSecretFile, 'utf8').trim(),
+          redirectUri: `${config.publicOrigin}/auth/callback`,
+          allowedEmails: config.auth.allowedEmails,
+        }),
+      })
+    : undefined
+
   const { hosts, origins } = allowedOrigins(config)
   const app = createRosterServer({
     methods: host.methods,
@@ -86,6 +109,7 @@ export async function startRosterServer(config: RosterServerConfig): Promise<Run
     allowedHosts: hosts,
     allowedOrigins: origins,
     oauthRoute: (request, response) => oauth.route(request, response),
+    ...(auth ? { auth } : {}),
   })
 
   await new Promise<void>((resolveListen, rejectListen) => {

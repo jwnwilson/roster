@@ -19,6 +19,8 @@ import type { VoiceStatus } from '@shared/voice'
 
 /** The header that carries a confirmation token back to the server. */
 export const CONFIRMATION_HEADER = 'x-roster-confirmation'
+/** The header that echoes the session's CSRF value. Must match the server's `CSRF_HEADER`. */
+export const CSRF_HEADER = 'x-roster-csrf'
 
 /** What the server asks the person before a destructive call goes ahead. */
 export interface ConfirmationPrompt {
@@ -63,6 +65,8 @@ export interface WebApiOptions {
   createSocket?: (url: string) => SocketLike
   /** Milliseconds before a dropped events socket is reopened. */
   reconnectMs?: number
+  /** The session's CSRF value, sent on every request when sign-in is on. */
+  csrf?: string
 }
 
 /** Frames queued while the socket is down; more than this and the oldest go. */
@@ -160,6 +164,7 @@ export function createWebApi(options: WebApiOptions): RosterApi {
   async function call<T>(channel: string, args: unknown[], token: string | undefined, retried: boolean): Promise<T> {
     const headers: Record<string, string> = { 'content-type': 'application/json' }
     if (token !== undefined) headers[CONFIRMATION_HEADER] = token
+    if (options.csrf !== undefined) headers[CSRF_HEADER] = options.csrf
     const response = await fetchFn(`${origin}/rpc/${encodeURIComponent(channel)}`, {
       method: 'POST',
       headers,

@@ -1,4 +1,7 @@
 import { installPlatform } from './install'
 
-// Imported first by the renderer entry, so the bridge exists before any screen reads it.
-installPlatform()
+/**
+ * Resolves once the bridge exists, or once the browser has been sent to sign in.
+ * The renderer waits for it, so no screen reads `window.roster` before it is there.
+ */
+export const platformReady: Promise<void> = installPlatform()

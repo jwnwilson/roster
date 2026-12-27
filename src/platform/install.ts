@@ -9,15 +9,53 @@ import { markBrowserPlatform } from './capabilities'
  * the same surface is built over HTTP and WebSocket against the server that
  * served this page. The renderer does not know which one it has.
  */
-export function installPlatform(target: { roster?: RosterApi } = window, origin = window.location.origin): void {
+export interface InstallOptions {
+  target?: { roster?: RosterApi }
+  origin?: string
+  fetch?: typeof fetch
+  /** Where a visitor who is not signed in is sent. */
+  redirect?: (path: string) => void
+}
+
+/** What the server says about sign-in: whether it is on, and this browser's session if any. */
+interface SessionState {
+  auth: boolean
+  authenticated: boolean
+  csrf: string | null
+}
+
+export async function installPlatform(options: InstallOptions = {}): Promise<void> {
+  const target = options.target ?? window
   if (target.roster) return
+  const origin = options.origin ?? window.location.origin
+  const session = await readSession(options.fetch ?? window.fetch.bind(window), origin)
+  if (session.auth && !session.authenticated) {
+    ;(options.redirect ?? ((path) => window.location.assign(path)))('/auth/login')
+    return
+  }
   target.roster = createWebApi({
     origin,
     confirm: requestConfirmation,
     askFolder: requestFolder,
     tabs: browserTabs,
+    csrf: session.csrf ?? undefined,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
   })
   markBrowserPlatform()
+}
+
+/**
+ * Asks the server whether sign-in is on. If the server cannot be reached, the
+ * app starts without a session and shows its own loading state, as it did before.
+ */
+async function readSession(fetchFn: typeof fetch, origin: string): Promise<SessionState> {
+  try {
+    const response = await fetchFn(`${origin}/api/session`, { credentials: 'same-origin' })
+    if (!response.ok) return { auth: false, authenticated: true, csrf: null }
+    return (await response.json()) as SessionState
+  } catch {
+    return { auth: false, authenticated: true, csrf: null }
+  }
 }
 
 /** The page's own tabs. A tab opened on the click is the one a sign-in lands in. */

@@ -21,7 +21,15 @@ try {
 
 const version = (JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string }).version
 
-startRosterServer({ ...settings, version })
+startRosterServer({
+  host: settings.host,
+  port: settings.port,
+  publicOrigin: settings.publicOrigin,
+  rendererDir: settings.rendererDir,
+  secretKeyFile: settings.secretKeyFile,
+  version,
+  ...(settings.auth ? { auth: settings.auth } : {}),
+})
   .then((running) => {
     process.stdout.write(`[roster] web app at ${running.url}\n`)
     const stop = (): void => {

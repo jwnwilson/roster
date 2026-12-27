@@ -14,6 +14,8 @@ export interface AuthSettings {
   clientId: string
   /** A file, typically a mounted Kubernetes Secret, holding the client secret. */
   clientSecretFile: string
+  /** Lower-cased. Only these people may sign in. */
+  allowedEmails: readonly string[]
 }
 
 export interface ServerSettings {
@@ -48,7 +50,7 @@ export function parseServerConfig(env: NodeJS.ProcessEnv): ServerSettings {
   const publicOrigin = parsePublicOrigin(env['ROSTER_PUBLIC_URL'], port, loopback, problems)
 
   const allowedEmails = parseEmails(env['ROSTER_ALLOWED_EMAILS'], problems)
-  const auth = parseAuth(env, problems)
+  const auth = parseAuth(env, allowedEmails, problems)
 
   if (problems.length > 0) throw new ConfigError(problems)
 
@@ -109,7 +111,7 @@ function parseEmails(raw: string | undefined, problems: string[]): string[] {
   return emails
 }
 
-function parseAuth(env: NodeJS.ProcessEnv, problems: string[]): AuthSettings | null {
+function parseAuth(env: NodeJS.ProcessEnv, allowedEmails: readonly string[], problems: string[]): AuthSettings | null {
   const domain = env['ROSTER_AUTH0_DOMAIN']
   const clientId = env['ROSTER_AUTH0_CLIENT_ID']
   const clientSecretFile = env['ROSTER_AUTH0_CLIENT_SECRET_FILE']
@@ -122,9 +124,7 @@ function parseAuth(env: NodeJS.ProcessEnv, problems: string[]): AuthSettings | n
     problems.push('Auth0 needs ROSTER_ALLOWED_EMAILS: sign-up is open to nobody but the people listed.')
   }
   if (domain !== undefined && clientId !== undefined && clientSecretFile !== undefined) {
-    // Sign-in itself is built in step 3. Until then a configured deployment is refused, not served open.
-    problems.push('Auth0 sign-in is not available in this build yet. Remove the ROSTER_AUTH0_* settings to run without sign-in.')
-    return { domain, clientId, clientSecretFile }
+    return { domain, clientId, clientSecretFile, allowedEmails }
   }
   return null
 }
