@@ -110,6 +110,8 @@ export async function startRosterServer(config: RosterServerConfig): Promise<Run
     allowedOrigins: origins,
     oauthRoute: (request, response) => oauth.route(request, response),
     ...(auth ? { auth } : {}),
+    // Terminals are a shell on this machine: off whenever people sign in to it.
+    terminals: config.auth === undefined,
   })
 
   await new Promise<void>((resolveListen, rejectListen) => {

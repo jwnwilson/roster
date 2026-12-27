@@ -14,19 +14,21 @@ describe('platform capabilities', () => {
       updates: true,
       systemPermissions: true,
       desktopTests: true,
+      terminals: true,
     })
     render(<TitleBar />)
     expect(screen.getByRole('button', { name: 'Close window' })).toBeInTheDocument()
   })
 
   test('a browser has none of them, and the title bar drops the window controls', () => {
-    markBrowserPlatform()
+    markBrowserPlatform({ terminals: false })
 
     expect(platformCapabilities()).toEqual({
       windowChrome: false,
       updates: false,
       systemPermissions: false,
       desktopTests: false,
+      terminals: false,
     })
     render(<TitleBar />)
     expect(screen.queryByRole('button', { name: 'Close window' })).not.toBeInTheDocument()

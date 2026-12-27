@@ -201,6 +201,19 @@ describe('signing in', () => {
   }, 30_000)
 })
 
+describe('terminals while sign-in is on', () => {
+  test('a signed-in person cannot open a terminal, and the page is told so', async () => {
+    const who = await signIn()
+    if (!isSignedIn(who)) throw new Error('sign-in should have succeeded')
+
+    const opened = await rpc('pty:open', { cookie: who.cookie, 'x-roster-csrf': who.csrf }, ['s1', '/tmp', { cols: 80, rows: 24 }])
+    const session = (await (await fetch(`${base()}/api/session`, { headers: { cookie: who.cookie } })).json()) as { terminals: boolean }
+
+    expect(opened.status).toBe(403)
+    expect(session.terminals).toBe(false)
+  }, 30_000)
+})
+
 describe('signing out', () => {
   test('ends the session at once: the old cookie no longer opens the API', async () => {
     const who = await signIn()

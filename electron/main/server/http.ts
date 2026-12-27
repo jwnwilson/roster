@@ -32,6 +32,11 @@ export interface RosterServerOptions {
   oauthRoute: (request: IncomingMessage, response: ServerResponse) => boolean
   /** Sign-in. Absent, the server is open to whoever can reach it: the local app. */
   auth?: AuthGate
+  /**
+   * Whether terminals are served. Off while sign-in is on: a shell on the
+   * server's machine is not something to hand to every signed-in person.
+   */
+  terminals?: boolean
 }
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -73,6 +78,7 @@ export function createRosterServer(options: RosterServerOptions): {
   const rendererRoot = resolve(options.rendererDir)
   const allowedHosts = new Set(options.allowedHosts)
   const allowedOrigins = new Set(options.allowedOrigins)
+  const terminalsOn = options.terminals ?? true
 
   const ctxFor = (presented: string | undefined, owner: string | null = null): CallContext => ({
     confirm: webConfirm(options.confirmations, presented),
@@ -101,12 +107,22 @@ export function createRosterServer(options: RosterServerOptions): {
 
     if (options.auth && (await options.auth.route(request, response, url))) return
     if (url.pathname === '/api/session') {
-      return sendJson(response, 200, { auth: false, authenticated: true, email: null, csrf: null })
+      const session = options.auth?.sessionOf(request) ?? null
+      return sendJson(response, 200, {
+        auth: options.auth !== undefined,
+        authenticated: options.auth === undefined || session !== null,
+        email: session?.email ?? null,
+        csrf: session?.csrf ?? null,
+        terminals: terminalsOn,
+      })
     }
 
     if (url.pathname.startsWith('/rpc/')) {
       if (request.method !== 'POST') return sendJson(response, 405, { error: 'Use POST.' })
       const channel = decodeURIComponent(url.pathname.slice('/rpc/'.length))
+      if (!terminalsOn && channel.startsWith('pty:')) {
+        return sendJson(response, 403, { error: 'Terminals are off while sign-in is on.' })
+      }
       let owner: string | null = null
       if (options.auth) {
         const session = options.auth.sessionOf(request)
@@ -158,6 +174,7 @@ export function createRosterServer(options: RosterServerOptions): {
     }
     sockets.handleUpgrade(request, socket, head, (ws) => {
       options.events.attach(ws, (call) => {
+        if (!terminalsOn && call.channel.startsWith('pty:')) return log(`[events] terminals are off: ${call.channel}`)
         const spec = options.methods[call.channel]
         if (!spec) return log(`[events] unknown channel ${call.channel}`)
         if (spec.kind !== 'send') return log(`[events] ${call.channel} is a request; send it to /rpc`)

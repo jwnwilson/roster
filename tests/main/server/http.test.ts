@@ -86,7 +86,7 @@ function methods(): Record<string, MethodSpec> {
   }
 }
 
-async function start(): Promise<void> {
+async function start(overrides: { terminals?: boolean } = {}): Promise<void> {
   const app = createRosterServer({
     methods: methods(),
     events,
@@ -97,6 +97,7 @@ async function start(): Promise<void> {
     allowedHosts: [`127.0.0.1:${port}`, `localhost:${port}`],
     allowedOrigins: [origin, `http://localhost:${port}`],
     oauthRoute: () => false,
+    ...overrides,
   })
   await new Promise<void>((resolve) => app.server.listen(port, '127.0.0.1', () => resolve()))
   close = app.close
@@ -257,6 +258,40 @@ describe('the renderer', () => {
 
     expect(response.status).toBe(404)
     expect(await response.text()).not.toContain('root:')
+  })
+})
+
+describe('terminals when they are off', () => {
+  test('a terminal call is refused over HTTP, and the page is told terminals are off', async () => {
+    await start({ terminals: false })
+
+    const refused = await rpc('pty:write', { args: ['s1', 'ls'] })
+    const session = (await (await fetch(`${origin}/api/session`)).json()) as { terminals: boolean }
+
+    expect(refused.status).toBe(403)
+    expect(session.terminals).toBe(false)
+    expect(writes).toEqual([])
+  })
+
+  test('terminal frames on the socket are dropped, so typing does not reach a shell', async () => {
+    await start({ terminals: false })
+    const socket = await new Promise<WebSocket>((resolve, reject) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/events`, { headers: { origin } })
+      ws.once('open', () => resolve(ws))
+      ws.once('error', reject)
+    })
+
+    socket.send(JSON.stringify({ channel: 'pty:write', args: ['s1', 'rm -rf'] }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(writes).toEqual([])
+    socket.close()
+  })
+
+  test('other methods still run, so the rest of the app works', async () => {
+    await start({ terminals: false })
+
+    expect((await rpc('projects:list', { args: [] })).status).toBe(200)
   })
 })
 

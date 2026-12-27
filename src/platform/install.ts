@@ -22,6 +22,7 @@ interface SessionState {
   auth: boolean
   authenticated: boolean
   csrf: string | null
+  terminals?: boolean
 }
 
 export async function installPlatform(options: InstallOptions = {}): Promise<void> {
@@ -41,7 +42,7 @@ export async function installPlatform(options: InstallOptions = {}): Promise<voi
     csrf: session.csrf ?? undefined,
     ...(options.fetch ? { fetch: options.fetch } : {}),
   })
-  markBrowserPlatform()
+  markBrowserPlatform({ terminals: session.terminals !== false })
 }
 
 /**

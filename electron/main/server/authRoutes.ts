@@ -9,7 +9,7 @@ export const CSRF_HEADER = 'x-roster-csrf'
 /** What the HTTP layer needs from sign-in: who is asking, and the auth routes. */
 export interface AuthGate {
   sessionOf(request: IncomingMessage): SessionView | null
-  /** Answers /api/session and /auth/*; true when it did. */
+  /** Answers /auth/*; true when it did. */
   route(request: IncomingMessage, response: ServerResponse, url: URL): Promise<boolean>
 }
 
@@ -31,17 +31,6 @@ export function createAuthGate(options: { oidc: OidcSession; publicOrigin: strin
 
     async route(request, response, url) {
       if (request.method !== 'GET') return false
-
-      if (url.pathname === '/api/session') {
-        const session = options.oidc.sessionFor(sessionIdOf(request))
-        send(response, 200, {
-          auth: true,
-          authenticated: session !== null,
-          email: session?.email ?? null,
-          csrf: session?.csrf ?? null,
-        })
-        return true
-      }
 
       if (url.pathname === '/auth/login') {
         const location = await options.oidc.beginLogin()
