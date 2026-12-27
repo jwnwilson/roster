@@ -19,6 +19,8 @@ export interface RosterServerConfig {
   rendererDir: string
   /** The app's version, shown in the browser's footer. */
   version: string
+  /** The sealed-credentials key file. Defaults to secret.key under ROSTER_HOME. */
+  secretKeyFile?: string
 }
 
 export interface RunningRosterServer {
@@ -66,7 +68,7 @@ export async function startRosterServer(config: RosterServerConfig): Promise<Run
   const host = await startRoster({
     events,
     shell: webShell,
-    secretBox: fileSecretBox(join(home, 'secret.key')),
+    secretBox: fileSecretBox(config.secretKeyFile ?? join(home, 'secret.key')),
     bundledSkillsDir: bundledSkillsSource(false, '', process.cwd()),
     voiceModelsDir: join(home, 'voice-models'),
     notionRedirectBase: config.publicOrigin,

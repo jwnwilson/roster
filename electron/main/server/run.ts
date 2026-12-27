@@ -1,24 +1,27 @@
 /**
- * Process entry for the browser server: `npm run dev:web` runs this bundle.
- *
- * Configuration comes from the environment:
- *   ROSTER_HOME          where the roster lives (as for the desktop app)
- *   ROSTER_WEB_HOST      interface to listen on (default 127.0.0.1)
- *   ROSTER_WEB_PORT      port (default 7878)
- *   ROSTER_PUBLIC_URL    origin the browser uses (default http://localhost:<port>)
- *   ROSTER_RENDERER_DIR  built renderer (default ./out/renderer)
+ * Process entry for the browser server: the image runs this bundle, and
+ * `npm run dev:web` runs it too. Settings come from the environment; see
+ * server/config.ts for each variable.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { ConfigError, parseServerConfig } from './config'
 import { startRosterServer } from './start'
 
-const host = process.env['ROSTER_WEB_HOST'] ?? '127.0.0.1'
-const port = Number(process.env['ROSTER_WEB_PORT'] ?? 7878)
-const publicOrigin = process.env['ROSTER_PUBLIC_URL'] ?? `http://localhost:${port}`
-const rendererDir = process.env['ROSTER_RENDERER_DIR'] ?? 'out/renderer'
+let settings: ReturnType<typeof parseServerConfig>
+try {
+  settings = parseServerConfig(process.env)
+} catch (cause) {
+  if (cause instanceof ConfigError) {
+    process.stderr.write(`[roster] cannot start:\n${cause.problems.map((p) => `  - ${p}`).join('\n')}\n`)
+    process.exit(1)
+  }
+  throw cause
+}
+
 const version = (JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string }).version
 
-startRosterServer({ host, port, publicOrigin, rendererDir, version })
+startRosterServer({ ...settings, version })
   .then((running) => {
     process.stdout.write(`[roster] web app at ${running.url}\n`)
     const stop = (): void => {

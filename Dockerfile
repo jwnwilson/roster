@@ -3,6 +3,9 @@
 #
 # Build for both architectures:
 #   docker buildx build --platform linux/arm64,linux/amd64 -t roster:dev .
+#
+# Run with ROSTER_PUBLIC_URL set to the origin the browser uses. The server
+# listens beyond loopback, so it refuses to start without that origin.
 
 FROM node:24-bookworm AS build
 WORKDIR /src
