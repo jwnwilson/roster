@@ -1,0 +1,50 @@
+[
+  {
+    "step": "00 app opens on private roster",
+    "expected": "Agents screen renders",
+    "observed": "rendered",
+    "pass": true
+  },
+  {
+    "step": "01 create agent",
+    "expected": "agent with id is returned and listed",
+    "observed": "id e2e-agent",
+    "pass": true
+  },
+  {
+    "step": "02 create session",
+    "expected": "session id returned",
+    "observed": "630ad3d9-a1cc-4c91-a27f-0eb451f596ab",
+    "pass": true
+  },
+  {
+    "step": "03 send message and get reply",
+    "expected": "assistant reply containing ROS45-OK",
+    "observed": "{\"role\":\"assistant\",\"who\":\"E2E Agent\",\"text\":\"ROS45-OK\",\"id\":\"504bd1b2-0eef-408b-999a-7ebc20d0572a\",\"sessionId\":\"630ad3d9-a1cc-4c91-a27f-0eb451f596ab\",\"kind\":\"t",
+    "pass": true
+  },
+  {
+    "step": "04 broadcast: archive reaches open window",
+    "expected": "sessionsEvent delivered to renderer",
+    "observed": "types: [\"session-archived\"]",
+    "pass": true
+  },
+  {
+    "step": "05 delete -> Cancel",
+    "expected": "remove resolves false; session still archived",
+    "observed": "resolved false; still archived true",
+    "pass": true
+  },
+  {
+    "step": "06 delete -> Delete",
+    "expected": "remove resolves true; session gone",
+    "observed": "clicked: clicked Delete (sheet); resolved true; gone true",
+    "pass": true
+  },
+  {
+    "step": "07 broadcast: session-deleted reaches open window",
+    "expected": "renderer receives session-deleted",
+    "observed": "types: [\"session-deleted\"]",
+    "pass": true
+  }
+]
