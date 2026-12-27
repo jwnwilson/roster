@@ -1,0 +1,6 @@
+apiVersion: v2
+name: roster
+description: Roster as a headless server, behind sign-in, for a single-replica k3s deployment.
+type: application
+version: 0.1.0
+appVersion: "0.1.116"
