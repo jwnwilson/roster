@@ -7,6 +7,16 @@ import { builtinRunnerIds, detectRunner, type DetectDeps } from './detect'
 
 const run = promisify(execFile)
 
+/**
+ * Arguments for checking that a keychain item exists. Deliberately omits `-w`:
+ * that flag returns the secret itself, and reading another app's secret is
+ * what makes macOS prompt for the admin/login password. Presence is all the
+ * probe needs.
+ */
+export function keychainLookupArgs(service: string): string[] {
+  return ['find-generic-password', '-s', service]
+}
+
 /** Probes time-boxed so a hung binary cannot stall app startup. */
 const PROBE_TIMEOUT_MS = 3_000
 
@@ -68,7 +78,7 @@ const realDeps: DetectDeps = {
   async keychainHas(service) {
     if (process.platform !== 'darwin') return false
     try {
-      await run('security', ['find-generic-password', '-s', service, '-w'], {
+      await run('security', keychainLookupArgs(service), {
         timeout: PROBE_TIMEOUT_MS,
       })
       return true
