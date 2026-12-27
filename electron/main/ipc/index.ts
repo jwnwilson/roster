@@ -74,11 +74,11 @@ import { seedIfEmpty } from '../core/store/seed'
 import { bundledSkillsSource, installBundledSkills } from '../core/store/bundledSkills'
 import { seedBoardIfEmpty } from '../core/store/seedBoard'
 import { dismissSetup, markPermissionsReviewed, prepareFirstRun } from '../core/store/firstRun'
-import { systemPermissionsFor } from '../permissions/electronDeps'
+import { systemPermissionsFor } from '../desktop/permissions'
 import { isPermissionKind } from '../../../shared/permissions'
 import { selectVoiceEngine, type VoiceEngineSelection } from '../voice/engine'
 import { VoiceModelStore } from '../voice/modelStore'
-import { registerVoiceModelProtocol } from '../voice/modelProtocol'
+import { registerVoiceModelProtocol } from '../desktop/voiceModelProtocol'
 
 const desktop = new DesktopDiagnostics()
 const permissions = systemPermissionsFor({

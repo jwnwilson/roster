@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { protocol } from 'electron'
-import type { VoiceModelStore } from './modelStore'
+import type { VoiceModelStore } from '../voice/modelStore'
 
 export const VOICE_MODEL_SCHEME = 'roster-model'
 

@@ -1,5 +1,5 @@
 import { desktopCapturer, shell, systemPreferences } from 'electron'
-import { SystemPermissions, type SystemPermissionsDeps } from './system'
+import { SystemPermissions, type SystemPermissionsDeps } from '../permissions/system'
 
 /**
  * The real platform behind the permissions service. Kept apart from system.ts

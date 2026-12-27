@@ -108,3 +108,23 @@ describe('core stores depend only on core and shared', () => {
   )
 })
 
+/**
+ * Electron is reached from exactly three places: the desktop adapters, the
+ * IPC registration and the app entry point. Everything else in the main
+ * process is shell-neutral, so it can run under the browser server too.
+ */
+describe('Electron is confined to the desktop shell', () => {
+  const MAIN = resolve('electron/main')
+  const ADAPTERS = [join(MAIN, 'desktop') + sep, join(MAIN, 'ipc', 'index.ts'), join(MAIN, 'index.ts')]
+
+  for (const file of sourceFiles(MAIN)) {
+    if (ADAPTERS.some((adapter) => file === adapter || file.startsWith(adapter))) continue
+    it(`${relative(MAIN, file)} does not import Electron`, () => {
+      const electron = specifiers(readFileSync(file, 'utf8')).filter(
+        (spec) => spec === 'electron' || spec.startsWith('electron/'),
+      )
+      expect(electron).toEqual([])
+    })
+  }
+})
+

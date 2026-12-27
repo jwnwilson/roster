@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, nativeImage, shell } from 'electron'
 import { configureElectronUserData } from './electronUserData'
 import { adoptLoginPath } from './auth/shellPath'
 import { checkForUpdatesOnLaunch, disposeStores, initStores, registerIpc } from './ipc'
-import { registerVoiceModelScheme } from './voice/modelProtocol'
+import { registerVoiceModelScheme } from './desktop/voiceModelProtocol'
 
 registerVoiceModelScheme()
 
