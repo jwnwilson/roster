@@ -494,7 +494,8 @@ export function registerIpc(): void {
   ipcMain.handle(
     CHANNELS.sessionsSend,
     (_e, sessionId: string, prompt: string, options?: SendOptions) =>
-      requireManager().enqueue(sessionId, prompt, options ?? {}),
+      // A person's message is never the hidden suggestion turn, whatever the renderer sends.
+      requireManager().enqueue(sessionId, prompt, { ...options, suggestion: false }),
   )
   ipcMain.handle(CHANNELS.voiceStatus, async () => {
     if (voiceSelection.engine === 'off') {

@@ -41,6 +41,8 @@ interface ComposerProps {
   agentName: string
   skillsLine: string
   disabled: boolean
+  /** A proposed next message; clicking it puts the text into the composer, unsent. */
+  suggestion?: string
   planMode: boolean
   onTogglePlanMode: () => void
 }
@@ -50,12 +52,16 @@ export function Composer({
   agentName,
   skillsLine,
   disabled,
+  suggestion,
   planMode,
   onTogglePlanMode,
 }: ComposerProps) {
   return (
     <div className="flex-none border-t border-line bg-sunken px-[26px] pt-[12px] pb-[16px]">
       <ComposerPrimitive.Root className="flex flex-col gap-[9px] rounded-[9px] border border-line-card bg-card px-[12px] py-[10px]">
+        {suggestion !== undefined && suggestion !== '' ? (
+          <SuggestionChip text={suggestion} disabled={disabled} />
+        ) : null}
         <div className="flex gap-[7px]">
           <span className="flex items-center gap-[6px] rounded-sm border border-dashed border-line-active px-[8px] py-[3px] text-sm text-dim-2">
             drop files here
@@ -102,6 +108,28 @@ export function Composer({
         </div>
       </ComposerPrimitive.Root>
     </div>
+  )
+}
+
+/**
+ * The agent's proposed next message. Choosing it fills the composer rather
+ * than sending, so the person can change it or simply press Send.
+ */
+function SuggestionChip({ text, disabled }: { text: string; disabled: boolean }) {
+  const composer = unstable_useComposerInput({ disabled })
+  return (
+    <button
+      type="button"
+      title="Use this as your next message"
+      aria-label={`Use suggested message: ${text}`}
+      disabled={disabled}
+      onClick={() => composer.setText(text)}
+      className="flex min-w-0 cursor-pointer items-center gap-[8px] self-start rounded-chip border border-dashed border-line-active bg-transparent px-[10px] py-[4px] text-left font-ui text-md text-dim-2 hover:border-line-hover disabled:cursor-default disabled:opacity-60"
+      data-hoverable
+    >
+      <span className="flex-none text-faint">Suggested</span>
+      <span className="truncate text-ink">{text}</span>
+    </button>
   )
 }
 
