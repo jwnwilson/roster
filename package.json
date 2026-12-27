@@ -55,6 +55,7 @@
     "prepare:dev": "node scripts/buildDesktopHelper.mjs && node scripts/ensureElectron.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:debug": "node scripts/dev.mjs --debug",
+    "dev:web": "node scripts/dev-web.mjs",
     "predev:hot": "npm run prepare:dev",
     "dev:hot": "electron-vite dev",
     "predev:hot:debug": "npm run prepare:dev",
