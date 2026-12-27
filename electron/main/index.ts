@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeImage, shell } from 'electron'
 import { configureElectronUserData } from './electronUserData'
 import { adoptLoginPath } from './auth/shellPath'
-import { checkForUpdatesOnLaunch, disposeStores, initStores, registerIpc } from './ipc'
+import { checkForUpdatesOnLaunch, disposeStores, initStores } from './ipc'
 import { registerVoiceModelScheme } from './desktop/voiceModelProtocol'
 
 registerVoiceModelScheme()
@@ -173,7 +173,6 @@ adoptLoginPath()
 
 void app.whenReady().then(async () => {
   applyDevIcon()
-  registerIpc()
 
   try {
     await initStores()

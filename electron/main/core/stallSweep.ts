@@ -3,7 +3,7 @@
  *
  * Every read and every write goes through StallPorts, so the rules can be
  * exercised against a fake board and the Electron adapter stays a thin layer
- * of wiring (see desktop/stallSweep.ts).
+ * of wiring (see host/stallSweep.ts).
  *
  * The sweeper never attaches a session to a task. It only nudges the session
  * a task already has, and it only alerts a person about a task that has none.
