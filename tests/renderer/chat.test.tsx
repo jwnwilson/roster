@@ -299,6 +299,23 @@ describe('AssistantChatPane — transcript', () => {
 })
 
 describe('AssistantChatPane — composer', () => {
+  test('offers the suggested next message and fills the composer with it unsent', async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn()
+    render(pane({ suggestion: 'Add a regression test for it.', onSend }))
+
+    await user.click(screen.getByRole('button', { name: 'Use suggested message: Add a regression test for it.' }))
+
+    expect(screen.getByLabelText('Message Debugging Agent')).toHaveValue('Add a regression test for it.')
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  test('shows no suggestion when there is none', () => {
+    render(pane())
+
+    expect(screen.queryByText('Suggested')).not.toBeInTheDocument()
+  })
+
   test('shows the skills line and the drop zone', () => {
     render(pane())
 

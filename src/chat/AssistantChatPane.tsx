@@ -32,6 +32,8 @@ interface AssistantChatPaneProps {
   skillsLine: string
   /** The session's agent's shell setting, shown on the first-session card. */
   shell?: ShellRow
+  /** The next message the agent proposed, offered above the composer. */
+  suggestion?: string
   /** What the agent is waiting to be told, when it asked rather than acted. */
   questions?: Question[]
   onAnswer: (answers: Record<string, string>) => void
@@ -59,6 +61,7 @@ export function AssistantChatPane({
   streamingText,
   skillsLine,
   shell,
+  suggestion,
   questions,
   onAnswer,
   onSkipQuestions,
@@ -136,6 +139,7 @@ export function AssistantChatPane({
           agentName={agentName}
           skillsLine={skillsLine}
           disabled={false}
+          {...(suggestion !== undefined ? { suggestion } : {})}
           planMode={planMode}
           onTogglePlanMode={onTogglePlanMode}
         />
