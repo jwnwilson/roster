@@ -128,3 +128,28 @@ describe('Electron is confined to the desktop shell', () => {
   }
 })
 
+/**
+ * Core may import only itself and shared/. Anything else it needs arrives
+ * through a port in core/ (services.ts, ports.ts) that the shell implements.
+ */
+describe('core imports only core and shared', () => {
+  const CORE_DIR = resolve('electron/main/core')
+
+  it.each(sourceFiles(CORE_DIR).map((file) => [relative(CORE_DIR, file), file]))(
+    '%s imports only core and shared',
+    (_name, file) => {
+      const dir = dirname(file)
+      const outside = specifiers(readFileSync(file, 'utf8'))
+        .filter((spec) => spec.startsWith('.'))
+        .map((spec) => resolve(dir, spec))
+        .filter(
+          (target) =>
+            !target.startsWith(CORE_DIR + sep) &&
+            !target.startsWith(resolve('shared') + sep) &&
+            target !== resolve('shared'),
+        )
+      expect(outside.map((target) => relative(resolve('.'), target))).toEqual([])
+    },
+  )
+})
+
