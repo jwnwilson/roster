@@ -1,5 +1,6 @@
 import type { RosterApi } from '@shared/ipc'
 import { createWebApi } from './webApi'
+import { markBrowserPlatform } from './capabilities'
 
 /**
  * Makes `window.roster` exist before the app renders. Inside the desktop app
@@ -10,4 +11,5 @@ import { createWebApi } from './webApi'
 export function installPlatform(target: { roster?: RosterApi } = window, origin = window.location.origin): void {
   if (target.roster) return
   target.roster = createWebApi({ origin })
+  markBrowserPlatform()
 }

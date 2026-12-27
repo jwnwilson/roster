@@ -16,6 +16,7 @@ import {
 import type { NotionStatusMap } from '@shared/notion'
 import type { PermissionKind, PermissionReport } from '@shared/permissions'
 import type { VoiceStatus } from '@shared/voice'
+import { requestConfirmation, requestFolder } from './ask'
 
 /** The header that carries a confirmation token back to the server. */
 export const CONFIRMATION_HEADER = 'x-roster-confirmation'
@@ -44,6 +45,8 @@ export interface WebApiOptions {
   createSocket?: (url: string) => SocketLike
   /** Asks the person a destructive question. Resolves true only for the affirmative answer. */
   confirm?: (prompt: ConfirmationPrompt) => Promise<boolean>
+  /** Asks for a folder path, standing in for the desktop's folder picker. */
+  askFolder?: (current?: string) => Promise<string | null>
   /** Points a tab opened on the click at the URL, or opens one when there is none. */
   openWindow?: (url: string, pending: Window | null) => void
   /** Milliseconds before a dropped events socket is reopened. */
@@ -128,7 +131,8 @@ function parseFrame(data: unknown): { channel: string; payload: unknown } | null
 export function createWebApi(options: WebApiOptions): RosterApi {
   const fetchFn = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const origin = options.origin.replace(/\/+$/, '')
-  const confirm = options.confirm ?? defaultConfirm
+  const confirm = options.confirm ?? requestConfirmation
+  const askFolder = options.askFolder ?? requestFolder
   const openWindow = options.openWindow ?? defaultOpenWindow
   const events = new EventChannel(
     `${origin.replace(/^http/, 'ws')}/events`,
@@ -335,8 +339,8 @@ export function createWebApi(options: WebApiOptions): RosterApi {
       onStatus: () => () => undefined,
     },
     dialog: {
-      // A browser cannot hand a path back from a native picker; the field stays typed.
-      chooseDirectory: () => Promise.resolve(null),
+      // A browser has no native picker, so the person types the path in an in-app question.
+      chooseDirectory: (current) => askFolder(current),
     },
   }
 
@@ -351,10 +355,6 @@ function openPendingWindow(): Window | null {
 function defaultOpenWindow(url: string, pending: Window | null): void {
   if (pending) pending.location.href = url
   else if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener')
-}
-
-async function defaultConfirm(prompt: ConfirmationPrompt): Promise<boolean> {
-  return window.confirm(`${prompt.message}\n\n${prompt.detail}`)
 }
 
 function defaultSocket(url: string): SocketLike {

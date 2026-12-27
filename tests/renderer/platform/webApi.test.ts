@@ -44,6 +44,7 @@ function harness(overrides: Partial<Parameters<typeof createWebApi>[0]> = {}) {
       return socket
     },
     confirm: vi.fn(async () => true),
+    askFolder: vi.fn(async () => null),
     openWindow: vi.fn(),
     reconnectMs: 10,
     ...overrides,
@@ -214,10 +215,12 @@ describe('what a browser cannot do', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  test('the native directory picker gives no path, so the caller keeps its field', async () => {
-    const { api } = harness()
+  test('the folder picker is asked for as a path, and a cancelled question gives none', async () => {
+    const askFolder = vi.fn(async () => '/work/api')
+    const { api } = harness({ askFolder })
 
-    expect(await api.dialog.chooseDirectory()).toBeNull()
+    expect(await api.dialog.chooseDirectory('/work')).toBe('/work/api')
+    expect(askFolder).toHaveBeenCalledWith('/work')
   })
 
   test('window controls do nothing rather than fail', () => {

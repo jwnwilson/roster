@@ -8,6 +8,7 @@ import {
 } from '@shared/permissions'
 import { messageFor } from '@/lib/errors'
 import { useRoster } from '@/state/store'
+import { platformCapabilities } from '@/platform/capabilities'
 
 const WORDS: Record<PermissionStatus, string> = {
   granted: 'Allowed',
@@ -44,12 +45,15 @@ export interface ShellRow {
 export function PermissionsCard({ shell }: { shell?: ShellRow }) {
   const setup = useRoster((s) => s.setup)
   const pending = setup !== null && !setup.permissionsReviewed
+  // A browser has no macOS privacy permissions; only the shell row below applies.
+  const macOS = platformCapabilities().systemPermissions
+  const kinds = macOS ? PERMISSION_KINDS : []
   const [report, setReport] = useState<PermissionReport | null>(null)
   const [busy, setBusy] = useState<PermissionKind | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!pending) return
+    if (!pending || !macOS) return
     let cancelled = false
     window.roster.permissions
       .status()
@@ -62,7 +66,7 @@ export function PermissionsCard({ shell }: { shell?: ShellRow }) {
     return () => {
       cancelled = true
     }
-  }, [pending])
+  }, [pending, macOS])
 
   const screenGranted = report?.screen === 'granted'
   useEffect(() => {
@@ -113,13 +117,15 @@ export function PermissionsCard({ shell }: { shell?: ShellRow }) {
       className="mx-[26px] mb-[10px] flex flex-col gap-[10px] rounded-card border border-accent-line bg-card px-[16px] py-[14px]"
     >
       <h2 className="m-0 text-xl font-semibold tracking-[-0.01em]">Before this session runs</h2>
-      <p className="m-0 text-md leading-[1.55] text-muted">
-        Roster and its sessions use a few macOS privacy permissions. Allow what you need here. Each
-        one can be changed later in System Settings.
-      </p>
+      {macOS ? (
+        <p className="m-0 text-md leading-[1.55] text-muted">
+          Roster and its sessions use a few macOS privacy permissions. Allow what you need here. Each
+          one can be changed later in System Settings.
+        </p>
+      ) : null}
 
       <ul className="m-0 flex list-none flex-col gap-[10px] p-0">
-        {PERMISSION_KINDS.map((kind) => {
+        {kinds.map((kind) => {
           const copy = PERMISSION_COPY[kind]
           const status = report?.[kind] ?? null
           return (

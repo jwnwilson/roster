@@ -1,4 +1,5 @@
 import { Logo } from './Logo'
+import { platformCapabilities } from '@/platform/capabilities'
 
 /**
  * The window's own title bar, spanning its full width.
@@ -15,7 +16,7 @@ export function TitleBar() {
       className="flex h-header flex-none items-center gap-[10px] border-b border-line bg-rail px-[14px]"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     >
-      <WindowControls />
+      {platformCapabilities().windowChrome ? <WindowControls /> : null}
       <Logo />
       <span className="font-semibold tracking-[-0.01em]">Roster</span>
     </header>

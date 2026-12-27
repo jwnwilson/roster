@@ -6,12 +6,18 @@ import { ServerGlyph } from '@/components/ServerGlyph'
 import { BROWSER_MCP_SERVERS, NOTION_MCP_COMMAND } from '@shared/mcp'
 import { useRoster, type McpTab } from '@/state/store'
 import { McpServerModal, type McpServerDraft } from './McpServerModal'
+import { platformCapabilities } from '@/platform/capabilities'
 
 const TABS = [
   { value: 'installed' as const, label: 'Installed' },
   { value: 'registry' as const, label: 'Registry' },
   { value: 'desktop' as const, label: 'Desktop' },
 ]
+
+/** The desktop check types into the screen, so a browser has no such tab. */
+function tabsFor(): typeof TABS {
+  return platformCapabilities().desktopTests ? TABS : TABS.filter((tab) => tab.value !== 'desktop')
+}
 
 /**
  * A static catalogue of well-known servers. Installing from here writes into
@@ -50,7 +56,7 @@ export function McpServers() {
       <ScreenHeader title="MCP servers">
         <Segmented
           ariaLabel="MCP view"
-          options={TABS}
+          options={tabsFor()}
           value={tab}
           onChange={(value: McpTab) => setTab(value)}
         />
