@@ -45,7 +45,7 @@ function harness(overrides: Partial<Parameters<typeof createWebApi>[0]> = {}) {
     },
     confirm: vi.fn(async () => true),
     askFolder: vi.fn(async () => null),
-    openWindow: vi.fn(),
+    tabs: { open: vi.fn(() => null), navigate: vi.fn(), discard: vi.fn() },
     reconnectMs: 10,
     ...overrides,
   })
@@ -242,18 +242,28 @@ describe('what a browser cannot do', () => {
 })
 
 describe('Notion sign-in', () => {
-  test('opens the URL the server answers with, in the tab opened on the click', async () => {
-    const pending = { close: vi.fn(), location: { href: '' } } as unknown as Window
-    const openWindow = vi.fn()
-    const { api, fetch } = harness({ openWindow })
+  test('opens the tab on the click and points it at the URL the server answers with', async () => {
+    const tab = { location: { href: '' } }
+    const tabs = { open: vi.fn(() => tab), navigate: vi.fn(), discard: vi.fn() }
+    const { api, fetch } = harness({ tabs })
     fetch.mockResolvedValueOnce(json(200, { result: 'https://mcp.notion.com/authorize' }))
-    const popup = vi.spyOn(window, 'open').mockReturnValue(pending)
 
     await api.notion.beginAuth()
 
-    expect(popup).toHaveBeenCalledWith('about:blank', '_blank')
-    expect(openWindow).toHaveBeenCalledWith('https://mcp.notion.com/authorize', pending)
-    popup.mockRestore()
+    expect(tabs.open).toHaveBeenCalledOnce()
+    expect(tabs.navigate).toHaveBeenCalledWith('https://mcp.notion.com/authorize', tab)
+    expect(tabs.discard).not.toHaveBeenCalled()
+  })
+
+  test('closes the tab it opened when sign-in cannot start', async () => {
+    const tab = {}
+    const tabs = { open: vi.fn(() => tab), navigate: vi.fn(), discard: vi.fn() }
+    const { api, fetch } = harness({ tabs })
+    fetch.mockResolvedValueOnce(json(500, { error: 'Connect Notion before using it.' }))
+
+    await expect(api.notion.beginAuth()).rejects.toThrow('Connect Notion')
+    expect(tabs.discard).toHaveBeenCalledWith(tab)
+    expect(tabs.navigate).not.toHaveBeenCalled()
   })
 })
 

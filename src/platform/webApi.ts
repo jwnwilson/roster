@@ -16,7 +16,6 @@ import {
 import type { NotionStatusMap } from '@shared/notion'
 import type { PermissionKind, PermissionReport } from '@shared/permissions'
 import type { VoiceStatus } from '@shared/voice'
-import { requestConfirmation, requestFolder } from './ask'
 
 /** The header that carries a confirmation token back to the server. */
 export const CONFIRMATION_HEADER = 'x-roster-confirmation'
@@ -26,6 +25,19 @@ export interface ConfirmationPrompt {
   message: string
   detail: string
   confirmLabel: string
+}
+
+/**
+ * The browser tabs the client opens. A handle is whatever the shell uses to
+ * address a tab, so the client never touches the window itself.
+ */
+export interface BrowserTabs {
+  /** Opens a blank tab. Called inside the click that asked for it. */
+  open(): unknown
+  /** Points a tab at a URL, or opens a new one when the tab is gone. */
+  navigate(url: string, tab: unknown): void
+  /** Closes a tab that will not be used. */
+  discard(tab: unknown): void
 }
 
 /** The part of a WebSocket the client uses; a test can stand in for it. */
@@ -40,15 +52,15 @@ export interface SocketLike {
 export interface WebApiOptions {
   /** Where the server is, e.g. http://localhost:7878. */
   origin: string
-  fetch?: typeof fetch
-  /** Opens the events socket for a URL. */
-  createSocket?: (url: string) => SocketLike
   /** Asks the person a destructive question. Resolves true only for the affirmative answer. */
-  confirm?: (prompt: ConfirmationPrompt) => Promise<boolean>
+  confirm: (prompt: ConfirmationPrompt) => Promise<boolean>
   /** Asks for a folder path, standing in for the desktop's folder picker. */
-  askFolder?: (current?: string) => Promise<string | null>
-  /** Points a tab opened on the click at the URL, or opens one when there is none. */
-  openWindow?: (url: string, pending: Window | null) => void
+  askFolder: (current?: string) => Promise<string | null>
+  /** Opens and points the browser tabs the client needs; the browser shell supplies them. */
+  tabs: BrowserTabs
+  fetch?: typeof fetch
+  /** Opens the events socket for a URL. Defaults to the platform's WebSocket. */
+  createSocket?: (url: string) => SocketLike
   /** Milliseconds before a dropped events socket is reopened. */
   reconnectMs?: number
 }
@@ -112,9 +124,9 @@ class EventChannel {
 }
 
 function parseFrame(data: unknown): { channel: string; payload: unknown } | null {
-  if (typeof data !== 'string') return null
   try {
-    const parsed = JSON.parse(data) as { channel?: unknown; payload?: unknown }
+    // A text frame arrives as a string; a Node socket may hand over a Buffer of the same text.
+    const parsed = JSON.parse(String(data)) as { channel?: unknown; payload?: unknown }
     return typeof parsed.channel === 'string' ? { channel: parsed.channel, payload: parsed.payload } : null
   } catch {
     return null
@@ -131,9 +143,9 @@ function parseFrame(data: unknown): { channel: string; payload: unknown } | null
 export function createWebApi(options: WebApiOptions): RosterApi {
   const fetchFn = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const origin = options.origin.replace(/\/+$/, '')
-  const confirm = options.confirm ?? requestConfirmation
-  const askFolder = options.askFolder ?? requestFolder
-  const openWindow = options.openWindow ?? defaultOpenWindow
+  const confirm = options.confirm
+  const askFolder = options.askFolder
+  const tabs = options.tabs
   const events = new EventChannel(
     `${origin.replace(/^http/, 'ws')}/events`,
     options.createSocket ?? defaultSocket,
@@ -262,17 +274,17 @@ export function createWebApi(options: WebApiOptions): RosterApi {
     notion: {
       authStatus: () => rpc(CHANNELS.notionAuthStatus),
       beginAuth: async () => {
-        // Opened synchronously, inside the click, so a popup blocker allows it.
-        // The server answers with the URL, which the tab then navigates to.
-        const pending = openPendingWindow()
+        // The tab is opened synchronously, inside the click, so a popup blocker
+        // allows it. The server answers with the URL, which the tab navigates to.
+        const tab = tabs.open()
         let url: string
         try {
           url = await rpc<string>(CHANNELS.notionBeginAuth)
         } catch (cause) {
-          pending?.close()
+          tabs.discard(tab)
           throw cause
         }
-        openWindow(url, pending)
+        tabs.navigate(url, tab)
       },
       clearAuth: () => rpc(CHANNELS.notionClearAuth),
       importTask: (input: ImportTaskInput) => rpc(CHANNELS.notionImportTask, input),
@@ -347,16 +359,6 @@ export function createWebApi(options: WebApiOptions): RosterApi {
   return api
 }
 
-/** Opened on the click so the browser allows it; the URL fills it in later. */
-function openPendingWindow(): Window | null {
-  return typeof window === 'undefined' ? null : window.open('about:blank', '_blank')
-}
-
-function defaultOpenWindow(url: string, pending: Window | null): void {
-  if (pending) pending.location.href = url
-  else if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener')
-}
-
 function defaultSocket(url: string): SocketLike {
-  return new WebSocket(url) as unknown as SocketLike
+  return new globalThis.WebSocket(url) as unknown as SocketLike
 }
