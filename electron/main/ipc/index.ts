@@ -29,6 +29,7 @@ import type { NotionStatusMap } from '../../../shared/notion'
 import { openDatabase, type Db } from '../db'
 import { PtyManager } from '../pty/manager'
 import { readChatImage } from '../images/readChatImage'
+import { ClaudeTokenStore, claudeTokenPath, claudeTokenStore, setClaudeTokenStore } from '../auth/claudeToken'
 import { allRunners, getRunner, piRunner, registerCustomRunners, warmUpRunners } from '../runners/registry'
 import { BROWSER_MCP_SERVERS } from '../../../shared/mcp'
 
@@ -266,6 +267,8 @@ export async function initStores(): Promise<void> {
   // existing libraries too. Never overwrites a skill the user has changed.
   await installBundledSkills(bundledSkillsSource(app.isPackaged, process.resourcesPath, process.cwd()))
 
+  // The token store must exist before detection: Claude's status depends on it.
+  setClaudeTokenStore(new ClaudeTokenStore(claudeTokenPath(), electronSecretBox))
   // Detect first: an agent's status depends on whether its runner is usable,
   // and first-run seeding will only point agents at a CLI that is installed.
   runners = await detectRunners()
@@ -452,6 +455,22 @@ export function registerIpc(): void {
     runners = await detectRunners()
     if (runners.get('pi')?.ready !== before) await agentStore.load()
     return [...runners.values()]
+  })
+  // The token itself never goes back to the renderer: only whether one is saved.
+  ipcMain.handle(CHANNELS.claudeTokenStatus, async () => ({
+    stored: await claudeTokenStore().has(),
+  }))
+  ipcMain.handle(CHANNELS.claudeTokenSave, async (_e, token: string) => {
+    await claudeTokenStore().save(token)
+    runners = await detectRunners()
+    await agentStore.load()
+    return { stored: true }
+  })
+  ipcMain.handle(CHANNELS.claudeTokenClear, async () => {
+    await claudeTokenStore().clear()
+    runners = await detectRunners()
+    await agentStore.load()
+    return { stored: false }
   })
   ipcMain.handle(CHANNELS.runnersCheckModels, (_e, _runnerId: string, providerId: string) =>
     piRunner().checkModels(providerId),

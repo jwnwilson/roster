@@ -1,6 +1,6 @@
 import { sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { augmentedEnv, keychainLookupArgs } from '@main/auth/probes'
+import { augmentedEnv } from '@main/auth/probes'
 
 const ORIGINAL_PATH = process.env['PATH']
 
@@ -62,20 +62,5 @@ describe('augmentedEnv', () => {
     process.env['ROSTER_PROBE_MARKER'] = 'kept'
     expect(augmentedEnv()['ROSTER_PROBE_MARKER']).toBe('kept')
     delete process.env['ROSTER_PROBE_MARKER']
-  })
-})
-
-describe('keychainLookupArgs', () => {
-  test('checks presence without reading the secret', () => {
-    // `-w` returns the secret and makes macOS prompt for the admin password.
-    expect(keychainLookupArgs('Claude Code-credentials')).not.toContain('-w')
-  })
-
-  test('names the service it looks up', () => {
-    expect(keychainLookupArgs('Claude Code-credentials')).toEqual([
-      'find-generic-password',
-      '-s',
-      'Claude Code-credentials',
-    ])
   })
 })
