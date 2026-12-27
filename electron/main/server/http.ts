@@ -21,6 +21,8 @@ export interface RosterServerOptions {
   shell: ShellPort
   /** Built renderer, served for every path that is not the API. */
   rendererDir: string
+  /** The app's version, answered at /api/version for the browser's footer. */
+  version: string
   /** Host names a request may arrive under (DNS-rebinding guard). */
   allowedHosts: readonly string[]
   /** Origins a browser may call from. A request from any other origin is refused. */
@@ -98,6 +100,7 @@ export function createRosterServer(options: RosterServerOptions): {
       const channel = decodeURIComponent(url.pathname.slice('/rpc/'.length))
       return rpc(request, response, channel)
     }
+    if (url.pathname === '/api/version') return sendJson(response, 200, { version: options.version })
     if (options.oauthRoute(request, response)) return
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return sendJson(response, 405, { error: 'Method not allowed.' })

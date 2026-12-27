@@ -50,6 +50,7 @@ async function boot(): Promise<string> {
     port,
     publicOrigin: `http://localhost:${port}`,
     rendererDir: renderer,
+    version: '0.0.0-test',
   })
   return running.url
 }

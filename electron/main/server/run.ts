@@ -8,14 +8,17 @@
  *   ROSTER_PUBLIC_URL    origin the browser uses (default http://localhost:<port>)
  *   ROSTER_RENDERER_DIR  built renderer (default ./out/renderer)
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { startRosterServer } from './start'
 
 const host = process.env['ROSTER_WEB_HOST'] ?? '127.0.0.1'
 const port = Number(process.env['ROSTER_WEB_PORT'] ?? 7878)
 const publicOrigin = process.env['ROSTER_PUBLIC_URL'] ?? `http://localhost:${port}`
 const rendererDir = process.env['ROSTER_RENDERER_DIR'] ?? 'out/renderer'
+const version = (JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string }).version
 
-startRosterServer({ host, port, publicOrigin, rendererDir })
+startRosterServer({ host, port, publicOrigin, rendererDir, version })
   .then((running) => {
     process.stdout.write(`[roster] web app at ${running.url}\n`)
     const stop = (): void => {

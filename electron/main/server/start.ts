@@ -17,6 +17,8 @@ export interface RosterServerConfig {
   publicOrigin: string
   /** Built renderer to serve. */
   rendererDir: string
+  /** The app's version, shown in the browser's footer. */
+  version: string
 }
 
 export interface RunningRosterServer {
@@ -78,6 +80,7 @@ export async function startRosterServer(config: RosterServerConfig): Promise<Run
     confirmations,
     shell: webShell,
     rendererDir: resolve(config.rendererDir),
+    version: config.version,
     allowedHosts: hosts,
     allowedOrigins: origins,
     oauthRoute: (request, response) => oauth.route(request, response),

@@ -93,6 +93,7 @@ async function start(): Promise<void> {
     confirmations: new PendingConfirmations(),
     shell,
     rendererDir: dir,
+    version: '9.9.9',
     allowedHosts: [`127.0.0.1:${port}`, `localhost:${port}`],
     allowedOrigins: [origin, `http://localhost:${port}`],
     oauthRoute: () => false,
@@ -229,6 +230,14 @@ describe('the renderer', () => {
     expect(page.headers.get('content-type')).toContain('text/html')
     expect(await page.text()).toContain('<title>Roster</title>')
     expect(script.headers.get('content-type')).toContain('javascript')
+  })
+
+  test('says which version it is serving', async () => {
+    await start()
+
+    const response = await fetch(`${origin}/api/version`)
+
+    expect(await response.json()).toEqual({ version: '9.9.9' })
   })
 
   test('answers a client-side route with the app shell', async () => {
