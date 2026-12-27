@@ -45,6 +45,24 @@ describe('hosted Notion MCP OAuth credentials', () => {
     expect(subject().redirectUrl).toMatch(/^http:\/\/127\.0\.0\.1/)
   })
 
+  test('builds the idle redirect from the base the host serves Notion back to', () => {
+    db = openDatabase(':memory:')
+    expect(new NotionMcpAuth(db, box, 'https://roster.example.com').redirectUrl).toBe(
+      'https://roster.example.com/notion/mcp-oauth',
+    )
+  })
+
+  test('keeps a path prefix in the base and tolerates a trailing slash', () => {
+    db = openDatabase(':memory:')
+    expect(new NotionMcpAuth(db, box, 'https://host.example/roster/').redirectUrl).toBe(
+      'https://host.example/roster/notion/mcp-oauth',
+    )
+  })
+
+  test('desktop keeps the loopback base when none is given', () => {
+    expect(subject().redirectUrl).toBe('http://127.0.0.1/notion/mcp-oauth')
+  })
+
   test('forces re-registration when the stored client was registered for another redirect', () => {
     const auth = subject()
     auth.saveClientInformation({ client_id: 'old-protocol-client', redirect_uris: ['roster://notion/mcp-oauth'] })
