@@ -1,7 +1,7 @@
 import type { TaskComment } from '../../../shared/types'
 import type { NotionSettingsStore } from '../core/store/notionSettings'
 import type { TaskStore } from '../core/store/tasks'
-import type { NotionPages } from './pages'
+import type { NotionPages } from '../core/notion/pages'
 
 /**
  * Keeping a Notion page in step with the task it was imported as.

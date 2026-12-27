@@ -1,8 +1,8 @@
 import { rm } from 'node:fs/promises'
-import type { Session } from '../../../shared/types'
-import { planDir } from '../core/store/paths'
-import type { PlanStore } from '../core/store/plans'
-import type { SessionStore } from '../core/store/sessions'
+import type { Session } from '../../../../shared/types'
+import { planDir } from '../store/paths'
+import type { PlanStore } from '../store/plans'
+import type { SessionStore } from '../store/sessions'
 
 /**
  * What deleting a session needs, and no more.

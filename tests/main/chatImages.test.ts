@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { readChatImage, MAX_CHAT_IMAGE_BYTES } from '@main/images/readChatImage'
+import { readChatImage, MAX_CHAT_IMAGE_BYTES } from '@main/core/images/readChatImage'
 import { classifyImageSource, embeddedImageUrl } from '@shared/images'
 
 describe('classifyImageSource', () => {
