@@ -64,6 +64,16 @@ export function collapseHome(path: string): string {
   return path
 }
 
+/**
+ * A model may be empty: an agent seeded before a provider is signed in has no
+ * model yet, and its runner's default applies. The line itself is still required.
+ */
+function requireModel(agentId: string, table: Record<string, unknown>): string {
+  const value = table['model']
+  if (typeof value !== 'string') throw new AgentConfigError(agentId, 'missing required string field "model"')
+  return value.trim()
+}
+
 function requireString(agentId: string, table: Record<string, unknown>, key: string): string {
   const value = table[key]
   if (typeof value !== 'string' || value.trim() === '') {
@@ -154,7 +164,7 @@ export function parseAgentToml(agentId: string, source: string): AgentConfig {
     id: agentId,
     name: requireString(agentId, table, 'name'),
     runner,
-    model: requireString(agentId, table, 'model'),
+    model: requireModel(agentId, table),
     cwd: expandHome(requireString(agentId, table, 'cwd')),
     systemPrompt: typeof table['system_prompt'] === 'string' ? table['system_prompt'] : '',
     skills: optionalStringList(agentId, table, 'skills'),

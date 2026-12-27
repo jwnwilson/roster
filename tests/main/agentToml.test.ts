@@ -37,6 +37,13 @@ describe('parseAgentToml', () => {
     expect(cfg.systemPrompt).toBe('')
   })
 
+  test('loads an agent whose model is not chosen yet, which is what a fresh install with no provider writes', () => {
+    // Seeding writes `model = ""` until a provider is signed in. The runner's own default applies.
+    const cfg = parseAgentToml('x', 'name = "A"\nrunner = "pi"\nmodel = ""\ncwd = "/tmp"\n')
+
+    expect(cfg.model).toBe('')
+  })
+
   test('rejects a config missing a required field', () => {
     // A hand-edited file that lost its model line.
     const bad = 'name = "A"\nrunner = "claude"\ncwd = "/tmp"\n'
