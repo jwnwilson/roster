@@ -1,7 +1,7 @@
 import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, readlink, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
-import type { Skill } from '../../../shared/types'
+import type { Skill } from '../../../../shared/types'
 import type { Disposable } from './agents'
 import { skillsDir } from './paths'
 import { hasFrontmatter, withFrontmatter } from './skillFrontmatter'
@@ -220,10 +220,11 @@ export class SkillStore {
   }
 
   /**
-   * Injected so the store can be tested without a desktop Trash; the real
-   * implementation is Electron's shell.trashItem.
+   * The shell's Trash, injected. The store never reaches for a desktop itself:
+   * the desktop passes shell.trashItem, tests pass a spy, and a host with no
+   * Trash gets an error rather than a silent permanent delete.
    */
-  constructor(private readonly toTrash: (path: string) => Promise<void> = defaultTrash) {}
+  constructor(private readonly toTrash: ToTrash = noTrash) {}
 
   /** Absolute path of a skill folder, for revealing it in the file manager. */
   pathOf(name: string): string | null {
@@ -290,10 +291,12 @@ async function linkTarget(path: string): Promise<string | null> {
   }
 }
 
-/** Falls back to a permanent delete only where no desktop Trash exists. */
-async function defaultTrash(path: string): Promise<void> {
-  const { shell } = await import('electron')
-  await shell.trashItem(path)
+/** Sends a path to the shell's Trash. */
+export type ToTrash = (path: string) => Promise<void>
+
+/** The default when a host supplies no Trash: refuse, never delete outright. */
+const noTrash: ToTrash = async () => {
+  throw new Error('no Trash is available to remove this skill from')
 }
 
 /** Skill names double as directory names, so they must be filesystem-safe. */

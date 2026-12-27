@@ -1,5 +1,5 @@
 import type { Agent, Project, Task, TaskSessionLink } from '../../../shared/types'
-import type { Schedule, ScheduleStatus, ScheduleStore } from '../store/schedules'
+import type { Schedule, ScheduleStatus, ScheduleStore } from '../core/store/schedules'
 import { failedNote, sentNote, type ScheduleNote } from './scheduleNotes'
 
 /** How often the scheduler looks for due work. Fine enough for a five-minute floor. */

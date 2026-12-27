@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { openDatabase } from '@main/db'
-import { ProjectStore } from '@main/store/projects'
-import { ProjectNotesStore } from '@main/store/projectNotes'
-import { projectNotesPath, projectsDir } from '@main/store/paths'
+import { ProjectStore } from '@main/core/store/projects'
+import { ProjectNotesStore } from '@main/core/store/projectNotes'
+import { projectNotesPath, projectsDir } from '@main/core/store/paths'
 
 /**
  * `~/roster/projects/<id>/NOTES.md` — what a project knows that is not a

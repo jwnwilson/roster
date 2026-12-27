@@ -1,8 +1,8 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type { McpServer } from '../../../shared/types'
-import { BUILTIN_MCP_SERVERS, isBuiltinMcpServer, NOTION_SERVER } from '../../../shared/mcp'
+import type { McpServer } from '../../../../shared/types'
+import { BUILTIN_MCP_SERVERS, isBuiltinMcpServer, NOTION_SERVER } from '../../../../shared/mcp'
 import type { Disposable } from './agents'
 import { mcpConfigPath } from './paths'
 

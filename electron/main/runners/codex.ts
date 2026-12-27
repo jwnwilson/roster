@@ -5,7 +5,7 @@ import type { ModelInfo, RunnerStatus } from '../../../shared/types'
 import { detectAllRunners } from '../auth/probes'
 import { planInstruction } from '../sessions/planPrompt'
 import { gitMetadata } from '../sessions/repo'
-import { worktreesDir } from '../store/paths'
+import { worktreesDir } from '../core/store/paths'
 import { normalizeCodexMessage } from './normalizeCodex'
 import { streamJsonLines } from './subprocess'
 import type {

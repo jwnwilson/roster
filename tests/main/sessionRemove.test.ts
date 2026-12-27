@@ -5,11 +5,11 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest'
 import { openDatabase, type Db } from '@main/db'
 import { removeSession, type SessionRemovalDeps } from '@main/sessions/remove'
-import { PlanStore } from '@main/store/plans'
-import { planDir } from '@main/store/paths'
-import { SessionStore } from '@main/store/sessions'
-import { TaskStore } from '@main/store/tasks'
-import { UsageStore } from '@main/store/usage'
+import { PlanStore } from '@main/core/store/plans'
+import { planDir } from '@main/core/store/paths'
+import { SessionStore } from '@main/core/store/sessions'
+import { TaskStore } from '@main/core/store/tasks'
+import { UsageStore } from '@main/core/store/usage'
 
 let home: string
 let db: Db

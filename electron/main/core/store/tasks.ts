@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import type { Db } from '../db'
+import type { Db } from '../../db'
 import type {
   Task,
   TaskComment,
   TaskPriority,
   TaskStatus,
-} from '../../../shared/types'
+} from '../../../../shared/types'
 import {
   labelAddedLine,
   labelRemovedLine,
@@ -13,7 +13,7 @@ import {
   pickedUpLine,
   priorityLine,
   unassignedLine,
-} from '../../../shared/tasks'
+} from '../../../../shared/tasks'
 
 interface TaskRow {
   id: string

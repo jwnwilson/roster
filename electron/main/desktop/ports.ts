@@ -38,6 +38,7 @@ export function desktopConfirm(sender: WebContents): ConfirmPort {
 export const desktopShell: ShellPort = {
   openExternal: (url) => shell.openExternal(url),
   showItemInFolder: (path) => shell.showItemInFolder(path),
+  trash: (path) => shell.trashItem(path),
   openPath: (path) => shell.openPath(path),
 }
 

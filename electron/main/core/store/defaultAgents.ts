@@ -1,5 +1,5 @@
-import { BROWSER_MCP_SERVERS } from '../../../shared/mcp'
-import type { RunnerStatus } from '../../../shared/types'
+import { BROWSER_MCP_SERVERS } from '../../../../shared/mcp'
+import type { RunnerStatus } from '../../../../shared/types'
 import type { NewAgentInput } from './agents'
 
 /**

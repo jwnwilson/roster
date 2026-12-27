@@ -5,7 +5,7 @@ import {
   type Workspace,
   type WorkspaceInput,
 } from '../../../shared/workspace'
-import { expandHome } from '../store/agentToml'
+import { expandHome } from '../core/store/agentToml'
 
 /**
  * Where work happens, and how two answers to that question are compared.

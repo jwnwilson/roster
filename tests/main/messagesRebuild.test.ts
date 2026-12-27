@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { afterEach, describe, expect, test } from 'vitest'
 import { MIGRATIONS } from '@main/db/migrations'
 import { migrate } from '@main/db'
-import { SessionStore } from '@main/store/sessions'
+import { SessionStore } from '@main/core/store/sessions'
 
 /**
  * The schedule migrations, applied to a database that already holds messages.

@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { rosterHome } from '../../store/paths'
+import { rosterHome } from '../../core/store/paths'
 
 /**
  * Models a signed-in account has been refused, so the picker can grey them

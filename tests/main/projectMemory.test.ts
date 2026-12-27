@@ -42,12 +42,12 @@ const createMemoryMcpServer = vi.fn().mockResolvedValue({ fake: 'memory' })
 vi.mock('@main/runners/memoryTools', () => ({ createMemoryMcpServer }))
 
 const { openDatabase } = await import('@main/db')
-const { SessionStore } = await import('@main/store/sessions')
-const { UsageStore } = await import('@main/store/usage')
-const { ProjectStore } = await import('@main/store/projects')
-const { TaskStore } = await import('@main/store/tasks')
+const { SessionStore } = await import('@main/core/store/sessions')
+const { UsageStore } = await import('@main/core/store/usage')
+const { ProjectStore } = await import('@main/core/store/projects')
+const { TaskStore } = await import('@main/core/store/tasks')
 const { ClaudeRunner } = await import('@main/runners/claude')
-const { ProjectNotesStore } = await import('@main/store/projectNotes')
+const { ProjectNotesStore } = await import('@main/core/store/projectNotes')
 const { SessionManager } = await import('@main/sessions/manager')
 
 const AGENTS: Agent[] = [

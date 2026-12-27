@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { openDatabase, type Db } from '@main/db'
-import { SessionStore } from '@main/store/sessions'
+import { SessionStore } from '@main/core/store/sessions'
 import {
   SESSION_NAME_MAX_LENGTH,
   UNNAMED_SESSION_LABEL,

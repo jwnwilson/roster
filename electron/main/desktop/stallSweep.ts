@@ -1,6 +1,6 @@
 import type { Agent, Message, Task } from '../../../shared/types'
-import type { SessionStore } from '../store/sessions'
-import type { TaskStore } from '../store/tasks'
+import type { SessionStore } from '../core/store/sessions'
+import type { TaskStore } from '../core/store/tasks'
 import {
   sweepStalls,
   type StallMemory,

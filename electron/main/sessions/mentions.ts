@@ -7,8 +7,8 @@ import type {
   TaskComment,
   TaskSessionLink,
 } from '../../../shared/types'
-import type { SessionStore } from '../store/sessions'
-import type { TaskStore } from '../store/tasks'
+import type { SessionStore } from '../core/store/sessions'
+import type { TaskStore } from '../core/store/tasks'
 
 /**
  * The slice of SessionManager this needs.

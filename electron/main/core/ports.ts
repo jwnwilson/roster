@@ -31,6 +31,8 @@ export interface ConfirmPort {
 export interface ShellPort {
   openExternal(url: string): Promise<void>
   showItemInFolder(path: string): void
+  /** Moves a file or folder to the person's Trash, where it can be recovered. */
+  trash(path: string): Promise<void>
   /** Resolves to an error message, or an empty string on success. */
   openPath(path: string): Promise<string>
 }

@@ -49,31 +49,31 @@ async function detectRunners(): Promise<Map<string, RunnerStatus>> {
 }
 import { SessionManager } from '../sessions/manager'
 import { Scheduler } from '../sessions/scheduler'
-import { ScheduleStore } from '../store/schedules'
+import { ScheduleStore } from '../core/store/schedules'
 import { TaskMentions } from '../sessions/mentions'
 import { startStallSweeper } from '../desktop/stallSweep'
-import { AgentStore } from '../store/agents'
-import { McpStore } from '../store/mcp'
-import { ProjectStore } from '../store/projects'
-import { ProjectRepoStore } from '../store/projectRepos'
-import { SessionStore } from '../store/sessions'
-import { TaskStore } from '../store/tasks'
-import { PlanStore } from '../store/plans'
-import { NotionSettingsStore } from '../store/notionSettings'
+import { AgentStore } from '../core/store/agents'
+import { McpStore } from '../core/store/mcp'
+import { ProjectStore } from '../core/store/projects'
+import { ProjectRepoStore } from '../core/store/projectRepos'
+import { SessionStore } from '../core/store/sessions'
+import { TaskStore } from '../core/store/tasks'
+import { PlanStore } from '../core/store/plans'
+import { NotionSettingsStore } from '../core/store/notionSettings'
 import { PlanFlow } from '../sessions/planFlow'
 import { NotionMcpAuth } from '../notion/mcpAuth'
 import { NotionMcpClient } from '../notion/mcpClient'
 import { NotionMcpPages } from '../notion/mcpPages'
 import { NotionPush } from '../notion/sync'
-import { SkillStore } from '../store/skills'
-import { ProjectNotesStore } from '../store/projectNotes'
-import { UsageStore } from '../store/usage'
+import { SkillStore } from '../core/store/skills'
+import { ProjectNotesStore } from '../core/store/projectNotes'
+import { UsageStore } from '../core/store/usage'
 import { Updater, shouldCheckForUpdatesOnLaunch } from '../update/updater'
-import { databasePath, mcpConfigPath } from '../store/paths'
-import { seedIfEmpty } from '../store/seed'
-import { bundledSkillsSource, installBundledSkills } from '../store/bundledSkills'
-import { seedBoardIfEmpty } from '../store/seedBoard'
-import { dismissSetup, markPermissionsReviewed, prepareFirstRun } from '../store/firstRun'
+import { databasePath, mcpConfigPath } from '../core/store/paths'
+import { seedIfEmpty } from '../core/store/seed'
+import { bundledSkillsSource, installBundledSkills } from '../core/store/bundledSkills'
+import { seedBoardIfEmpty } from '../core/store/seedBoard'
+import { dismissSetup, markPermissionsReviewed, prepareFirstRun } from '../core/store/firstRun'
 import { systemPermissionsFor } from '../permissions/electronDeps'
 import { isPermissionKind } from '../../../shared/permissions'
 import { selectVoiceEngine, type VoiceEngineSelection } from '../voice/engine'
@@ -135,7 +135,7 @@ function requireUpdater(): Updater {
 }
 
 const agentStore = new AgentStore(() => runners)
-const skillStore = new SkillStore()
+const skillStore = new SkillStore((path) => desktopShell.trash(path))
 const projectNotesStore = new ProjectNotesStore()
 const mcpStore = new McpStore()
 const ptyManager = new PtyManager()

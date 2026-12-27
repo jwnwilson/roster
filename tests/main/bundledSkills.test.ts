@@ -10,10 +10,10 @@ import {
   bundledSkillsSource,
   enabledSkillsFor,
   installBundledSkills,
-} from '@main/store/bundledSkills'
-import { SkillStore } from '@main/store/skills'
-import { skillsDir, pluginManifestPath, mcpConfigPath } from '@main/store/paths'
-import { seedIfEmpty } from '@main/store/seed'
+} from '@main/core/store/bundledSkills'
+import { SkillStore } from '@main/core/store/skills'
+import { skillsDir, pluginManifestPath, mcpConfigPath } from '@main/core/store/paths'
+import { seedIfEmpty } from '@main/core/store/seed'
 
 let home: string
 let source: string

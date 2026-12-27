@@ -1,4 +1,4 @@
-import { BROWSER_MCP_SERVERS } from '../../../shared/mcp'
+import { BROWSER_MCP_SERVERS } from '../../../../shared/mcp'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { agentsDir, skillsDir, workspaceDir, worktreesDir } from './paths'

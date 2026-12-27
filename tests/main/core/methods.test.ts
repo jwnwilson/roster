@@ -36,7 +36,7 @@ function ctx(answer = false) {
   const broadcast = vi.fn()
   const context: CallContext = {
     confirm: { confirm },
-    shell: { openExternal: vi.fn(), showItemInFolder: vi.fn(), openPath: vi.fn(async () => '') },
+    shell: { openExternal: vi.fn(), showItemInFolder: vi.fn(), openPath: vi.fn(async () => ''), trash: vi.fn(async () => undefined) },
     events: { broadcast },
   }
   return { context, confirm, broadcast }

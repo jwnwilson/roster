@@ -1,4 +1,4 @@
-import type { Agent } from '../../../shared/types'
+import type { Agent } from '../../../../shared/types'
 import type { ProjectStore } from './projects'
 import type { TaskStore } from './tasks'
 

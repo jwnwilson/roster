@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { openDatabase, type Db } from '@main/db'
-import { SessionStore, toLine } from '@main/store/sessions'
+import { SessionStore, toLine } from '@main/core/store/sessions'
 
 let db: Db
 let store: SessionStore

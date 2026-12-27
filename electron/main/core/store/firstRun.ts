@@ -1,4 +1,4 @@
-import type { RunnerStatus, SetupState } from '../../../shared/types'
+import type { RunnerStatus, SetupState } from '../../../../shared/types'
 import type { AgentStore } from './agents'
 import { defaultAgentsFor } from './defaultAgents'
 import {

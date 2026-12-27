@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { openDatabase, type Db } from '@main/db'
-import { ProjectStore } from '@main/store/projects'
-import { TaskStore } from '@main/store/tasks'
-import { seedBoardIfEmpty } from '@main/store/seedBoard'
+import { ProjectStore } from '@main/core/store/projects'
+import { TaskStore } from '@main/core/store/tasks'
+import { seedBoardIfEmpty } from '@main/core/store/seedBoard'
 import { anAgentRecord } from './fixtures/agents'
 
 let db: Db

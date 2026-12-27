@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseAgentToml, serializeAgentToml, AgentConfigError } from '@main/store/agentToml'
+import { parseAgentToml, serializeAgentToml, AgentConfigError } from '@main/core/store/agentToml'
 
 const VALID = `
 name = "Debugging Agent"

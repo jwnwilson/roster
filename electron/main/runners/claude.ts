@@ -13,8 +13,8 @@ import { MEMORY_TOOL_NAMES } from './memoryTools'
 import { SCHEDULE_TOOL_NAMES } from './scheduleTools'
 import type { ApprovalDecision, EnabledSkill, Runner, RunnerEvent, StartOptions } from './types'
 import { decideAutoApprove } from './approvalPolicy'
-import { rosterHome } from '../store/paths'
-import { ROSTER_PLUGIN_NAME } from '../store/skillPlugin'
+import { rosterHome } from '../core/store/paths'
+import { ROSTER_PLUGIN_NAME } from '../core/store/skillPlugin'
 
 /**
  * Whether a tool call runs without the approval banner. Only an agent that

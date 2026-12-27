@@ -5,7 +5,7 @@ import {
   MIN_INTERVAL_MINUTES,
   type Schedule,
   type ScheduleTarget,
-} from '../store/schedules'
+} from '../core/store/schedules'
 
 /**
  * Scheduled messages, as an agent sees them.

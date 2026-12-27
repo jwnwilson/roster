@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Approval } from '@shared/types'
 import { openDatabase } from '@main/db'
-import { PlanStore } from '@main/store/plans'
+import { PlanStore } from '@main/core/store/plans'
 import { PlanFlow } from '@main/sessions/planFlow'
 import { branchFor, worktreeFor } from '@main/sessions/planPrompt'
 

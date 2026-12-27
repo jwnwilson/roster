@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { openDatabase } from '@main/db'
-import { ScheduleStore, type ScheduleTarget } from '@main/store/schedules'
+import { ScheduleStore, type ScheduleTarget } from '@main/core/store/schedules'
 import { Scheduler, SCHEDULER_AUTHOR } from '@main/sessions/scheduler'
 import type { Agent, Task, TaskStatus } from '@shared/types'
 

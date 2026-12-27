@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { normalizeSessionName } from '../../../shared/sessions'
-import type { Db } from '../db'
+import { normalizeSessionName } from '../../../../shared/sessions'
+import type { Db } from '../../db'
 import type {
   Message,
   Session,
@@ -8,7 +8,7 @@ import type {
   Status,
   TaskSessionLink,
   TranscriptLine,
-} from '../../../shared/types'
+} from '../../../../shared/types'
 
 interface SessionRow {
   id: string

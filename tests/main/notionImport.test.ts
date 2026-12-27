@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { openDatabase, type Db } from '@main/db'
-import { TaskStore } from '@main/store/tasks'
-import { NotionSettingsStore } from '@main/store/notionSettings'
+import { TaskStore } from '@main/core/store/tasks'
+import { NotionSettingsStore } from '@main/core/store/notionSettings'
 import { importNotionTask } from '@main/notion/importTask'
 import type { NotionPageInfo, NotionPages } from '@main/notion/pages'
 

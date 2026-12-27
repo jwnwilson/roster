@@ -15,8 +15,8 @@ import {
   shouldAutoApprove,
 } from '@main/runners/claude'
 import type { RunnerEvent, StartOptions } from '@main/runners/types'
-import { rosterHome, worktreesDir } from '@main/store/paths'
-import { ROSTER_PLUGIN_NAME } from '@main/store/skillPlugin'
+import { rosterHome, worktreesDir } from '@main/core/store/paths'
+import { ROSTER_PLUGIN_NAME } from '@main/core/store/skillPlugin'
 
 let dir: string
 

@@ -1,6 +1,6 @@
 import type { TaskComment } from '../../../shared/types'
-import type { NotionSettingsStore } from '../store/notionSettings'
-import type { TaskStore } from '../store/tasks'
+import type { NotionSettingsStore } from '../core/store/notionSettings'
+import type { TaskStore } from '../core/store/tasks'
 import type { NotionPages } from './pages'
 
 /**

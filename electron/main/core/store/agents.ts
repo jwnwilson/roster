@@ -1,8 +1,8 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import type { Agent, RunnerStatus } from '../../../shared/types'
-import type { AgentPatch } from '../../../shared/ipc'
-import { assertNameIsFree, normalizeAgentName } from '../../../shared/agentName'
+import type { Agent, RunnerStatus } from '../../../../shared/types'
+import type { AgentPatch } from '../../../../shared/ipc'
+import { assertNameIsFree, normalizeAgentName } from '../../../../shared/agentName'
 import {
   AgentConfigError,
   collapseHome,

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { parse, stringify } from 'smol-toml'
-import { BUILTIN_RUNNERS, type CustomRunnerSpec } from '../../../shared/types'
+import { BUILTIN_RUNNERS, type CustomRunnerSpec } from '../../../../shared/types'
 
 /**
  * An agent.toml is hand-editable, so it is untrusted input: every field is
