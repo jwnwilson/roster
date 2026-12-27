@@ -67,3 +67,22 @@ describe('core boundary', () => {
     expect(specifiers(sample)).toEqual(['electron', '../desktop/ports', 'electron', 'electron', './side-effect'])
   })
 })
+
+/**
+ * Runners are the harnesses that drive Claude, Codex and Pi. They run in the
+ * core process under both shells, so they must reach Electron only through a
+ * port the shell sets, never by importing it, statically or dynamically.
+ */
+describe('electron/main/runners stays free of Electron', () => {
+  const RUNNERS = resolve('electron/main/runners')
+
+  it.each(sourceFiles(RUNNERS).map((file) => [relative(RUNNERS, file), file]))(
+    '%s does not import Electron',
+    (_name, file) => {
+      const electron = specifiers(readFileSync(file, 'utf8')).filter(
+        (spec) => spec === 'electron' || spec.startsWith('electron/'),
+      )
+      expect(electron).toEqual([])
+    },
+  )
+})

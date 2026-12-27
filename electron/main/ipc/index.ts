@@ -31,7 +31,7 @@ import type {
 import type { NotionStatusMap } from '../../../shared/notion'
 import { openDatabase, type Db } from '../db'
 import { PtyManager } from '../pty/manager'
-import { allRunners, getRunner, piRunner, registerCustomRunners, warmUpRunners } from '../runners/registry'
+import { allRunners, getRunner, piRunner, registerCustomRunners, setPiSignInOpener, warmUpRunners } from '../runners/registry'
 import { BROWSER_MCP_SERVERS } from '../../../shared/mcp'
 
 /** Adds servers to every agent's `mcp_servers`, keeping what each already has. */
@@ -217,6 +217,10 @@ export async function initStores(): Promise<void> {
   voiceSelection = selectVoiceEngine()
   voiceModels = new VoiceModelStore(join(desktopAppInfo.userDataDir(), 'voice-models'))
   registerVoiceModelProtocol(voiceModels)
+  // Pi's sign-in page opens in the person's browser through the desktop shell.
+  setPiSignInOpener((url) => {
+    void desktopShell.openExternal(url).catch(() => {})
+  })
   voiceModels.onProgress((progress) => events.broadcast(CHANNELS.voiceModelProgress, progress))
 
   // Seeds the starter roster, once ever, on a genuinely fresh install.
