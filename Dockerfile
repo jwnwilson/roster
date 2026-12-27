@@ -26,6 +26,11 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
+# The agent CLIs, pinned to the versions the SDKs in package.json expect. Their
+# API keys come from the environment at run time, never from the image.
+RUN npm install -g @anthropic-ai/claude-code@2.1.347 @openai/codex@0.160.0 \
+ && npm cache clean --force
+
 ENV NODE_ENV=production \
     ROSTER_HOME=/data \
     ROSTER_WEB_HOST=0.0.0.0 \
