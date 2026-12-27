@@ -29,7 +29,7 @@ import type {
   SpendSummary,
 } from '../../../shared/types'
 import type { NotionStatusMap } from '../../../shared/notion'
-import { openDatabase, type Db } from '../db'
+import { openDatabase, type Db } from '../core/db'
 import { PtyManager } from '../pty/manager'
 import { allRunners, getRunner, piRunner, registerCustomRunners, setPiSignInOpener, warmUpRunners } from '../runners/registry'
 import { BROWSER_MCP_SERVERS } from '../../../shared/mcp'

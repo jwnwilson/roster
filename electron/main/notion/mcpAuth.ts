@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import type { OAuthClientProvider, OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js'
-import type { Db } from '../db'
+import type { Db } from '../core/db'
 import type { NotionAuthStatus } from '../../../shared/notion'
 import type { SecretBox } from './secretBox'
 

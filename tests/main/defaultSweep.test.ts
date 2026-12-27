@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, test } from 'vitest'
-import { MIGRATIONS } from '@main/db/migrations'
-import { migrate, openDatabase, type Db } from '@main/db'
+import { MIGRATIONS } from '@main/core/db/migrations'
+import { migrate, openDatabase, type Db } from '@main/core/db'
 
 /**
  * The progress sweep ships on by default: every install gets one, once.

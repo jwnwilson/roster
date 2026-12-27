@@ -4,8 +4,8 @@ import {
   resolveWorkspace as resolveShared,
   type Workspace,
   type WorkspaceInput,
-} from '../../../shared/workspace'
-import { expandHome } from '../core/store/agentToml'
+} from '../../../../shared/workspace'
+import { expandHome } from '../store/agentToml'
 
 /**
  * Where work happens, and how two answers to that question are compared.

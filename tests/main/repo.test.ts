@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { gitMetadata, isGitRepository } from '@main/sessions/repo'
+import { gitMetadata, isGitRepository } from '@main/core/sessions/repo'
 
 let root: string
 

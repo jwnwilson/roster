@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { TaskStore, type TaskEvent } from '@main/core/store/tasks'
 import { ProjectStore } from '@main/core/store/projects'
 

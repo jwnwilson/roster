@@ -25,7 +25,7 @@ vi.mock('@main/runners/registry', () => ({
   isBuiltinRunner: () => true,
 }))
 
-const { openDatabase } = await import('@main/db')
+const { openDatabase } = await import('@main/core/db')
 const { SessionStore } = await import('@main/core/store/sessions')
 const { UsageStore } = await import('@main/core/store/usage')
 const { TaskStore } = await import('@main/core/store/tasks')

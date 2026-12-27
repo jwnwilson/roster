@@ -63,10 +63,10 @@ import { createScheduleMcpServer, type ScheduleTools } from '../runners/schedule
 import { describeActivity, THINKING } from './activity'
 import { cancelledNote, scheduledNote, type ScheduleNote } from './scheduleNotes'
 import { resolveSessionProject } from './defaultProject'
-import { resolveWorkspace, samePath, type Workspace } from './workspace'
+import { resolveWorkspace, samePath, type Workspace } from '../core/sessions/workspace'
 import { buildProjectBrief } from './projectBrief'
 import type { ProjectRepoStore } from '../core/store/projectRepos'
-import { estimateCodexCost } from '../costs/codex'
+import { estimateCodexCost } from '../core/costs/codex'
 
 /** Per-turn choices the caller makes, rather than the agent's configuration. */
 export interface SendOptions {

@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { migrate, openDatabase } from '@main/db'
-import { MIGRATIONS } from '@main/db/migrations'
+import { migrate, openDatabase } from '@main/core/db'
+import { MIGRATIONS } from '@main/core/db/migrations'
 
 let db: ReturnType<typeof openDatabase>
 

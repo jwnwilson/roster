@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase } from '@main/db'
+import { openDatabase } from '@main/core/db'
 import { PlanStore, type PlanEvent } from '@main/core/store/plans'
 import { planDir } from '@main/core/store/paths'
 

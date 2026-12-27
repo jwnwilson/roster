@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -86,3 +86,25 @@ describe('electron/main/runners stays free of Electron', () => {
     },
   )
 })
+
+/**
+ * The stores are the core's persistence. They may use the core and the
+ * shared types, and nothing else in the main process: a store that reached
+ * into sessions/, runners/ or costs/ would drag the whole runner stack along.
+ */
+describe('core stores depend only on core and shared', () => {
+  const STORE = resolve('electron/main/core/store')
+
+  it.each(sourceFiles(STORE).map((file) => [relative(STORE, file), file]))(
+    '%s imports only core and shared',
+    (_name, file) => {
+      const dir = dirname(file)
+      const outside = specifiers(readFileSync(file, 'utf8'))
+        .filter((spec) => spec.startsWith('.'))
+        .map((spec) => resolve(dir, spec))
+        .filter((target) => !target.startsWith(CORE + sep) && !target.includes(`${sep}shared${sep}`) && !target.endsWith(`${sep}shared`))
+      expect(outside.map((target) => relative(resolve('.'), target))).toEqual([])
+    },
+  )
+})
+

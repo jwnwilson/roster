@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { ScheduleStore } from '@main/core/store/schedules'
 
 /** Scheduled messages: the table, and what it means for a schedule to be due. */

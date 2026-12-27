@@ -33,7 +33,7 @@ vi.mock('@main/runners/handoffTool', async (importOriginal) => ({
   createRosterMcpServer: vi.fn().mockResolvedValue({ fake: 'roster' }),
 }))
 
-const { openDatabase } = await import('@main/db')
+const { openDatabase } = await import('@main/core/db')
 const { SessionStore } = await import('@main/core/store/sessions')
 const { UsageStore } = await import('@main/core/store/usage')
 const { ProjectStore } = await import('@main/core/store/projects')

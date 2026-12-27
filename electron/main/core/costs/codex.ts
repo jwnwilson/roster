@@ -1,4 +1,4 @@
-import type { CostType } from '../../../shared/types'
+import type { CostType } from '../../../../shared/types'
 
 /** Bump this when changing a rate: completed rows retain their old version. */
 export const CODEX_RATE_TABLE_VERSION = '2026-10-04'

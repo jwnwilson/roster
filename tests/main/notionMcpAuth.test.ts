@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { NotionMcpAuth } from '@main/notion/mcpAuth'
 import type { SecretBox } from '@main/notion/secretBox'
 

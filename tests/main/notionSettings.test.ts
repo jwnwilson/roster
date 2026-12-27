@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { DEFAULT_STATUS_MAP, NotionSettingsStore } from '@main/core/store/notionSettings'
 
 let db: Db

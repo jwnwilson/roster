@@ -1,6 +1,6 @@
-import type { Db } from '../../db'
+import type { Db } from '../db'
 import { NO_PROJECT, type Agent, type AgentUsage, type ContextUsage, type SpendSummary, type Usage } from '../../../../shared/types'
-import { estimateCodexCost } from '../../costs/codex'
+import { estimateCodexCost } from '../costs/codex'
 
 interface UsageRow {
   session_id: string

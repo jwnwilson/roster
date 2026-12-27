@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { SessionStore } from '@main/core/store/sessions'
 import { UsageStore } from '@main/core/store/usage'
 

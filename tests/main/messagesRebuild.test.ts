@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, test } from 'vitest'
-import { MIGRATIONS } from '@main/db/migrations'
-import { migrate } from '@main/db'
+import { MIGRATIONS } from '@main/core/db/migrations'
+import { migrate } from '@main/core/db'
 import { SessionStore } from '@main/core/store/sessions'
 
 /**

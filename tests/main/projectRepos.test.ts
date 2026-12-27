@@ -2,10 +2,10 @@ import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { ProjectRepoStore } from '@main/core/store/projectRepos'
 import { ProjectStore } from '@main/core/store/projects'
-import { canonicalPath, resolveWorkspace, samePath } from '@main/sessions/workspace'
+import { canonicalPath, resolveWorkspace, samePath } from '@main/core/sessions/workspace'
 import type { Agent, ProjectRepo, Session } from '@shared/types'
 
 let dir: string

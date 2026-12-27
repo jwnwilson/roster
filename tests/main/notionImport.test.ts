@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { TaskStore } from '@main/core/store/tasks'
 import { NotionSettingsStore } from '@main/core/store/notionSettings'
 import { importNotionTask } from '@main/notion/importTask'

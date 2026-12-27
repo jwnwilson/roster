@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Db } from '../../db'
+import type { Db } from '../db'
 import type { Plan, PlanComment, PlanStatus } from '../../../../shared/types'
 import { IN_FLIGHT, isInFlight } from '../../../../shared/plans'
-import { summarisePlan } from '../../runners/normalizeClaude'
+import { summarisePlan } from '../plans/summary'
 import { planDir } from './paths'
 
 interface PlanRow {

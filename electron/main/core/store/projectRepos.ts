@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { Db } from '../../db'
+import type { Db } from '../db'
 import type { ProjectRepo } from '../../../../shared/types'
-import { isGitRepository } from '../../sessions/repo'
-import { canonicalPath } from '../../sessions/workspace'
+import { isGitRepository } from '../sessions/repo'
+import { canonicalPath } from '../sessions/workspace'
 import { collapseHome } from './agentToml'
 
 interface ProjectRepoRow {
