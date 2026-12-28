@@ -167,7 +167,8 @@ export function rosterMethods(s: RosterServices): Readonly<Record<string, Method
     [CHANNELS.sessionsUsage]: invoke((_c, sessionId: string) => s.usage()?.forSession(sessionId) ?? null),
     [CHANNELS.sessionsSpendSummary]: invoke(() => s.usage()?.summary() ?? EMPTY_SPEND),
     [CHANNELS.sessionsSend]: invoke((_c, sessionId: string, prompt: string, options?: SendOptions) =>
-      s.manager().enqueue(sessionId, prompt, options ?? {}),
+      // A person's message is never the hidden suggestion turn, whatever the renderer sends.
+      s.manager().enqueue(sessionId, prompt, { ...options, suggestion: false }),
     ),
     [CHANNELS.sessionsCancel]: invoke((_c, sessionId: string) => s.manager().cancel(sessionId)),
 

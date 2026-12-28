@@ -89,6 +89,8 @@ export interface RosterState {
   queued: Record<string, number>
   /** sessionId -> what the agent is doing, for the streaming indicator. */
   activity: Record<string, string>
+  /** sessionId -> the next message the agent proposed, offered above the composer. */
+  suggestions: Record<string, string>
   /** sessionId -> approvals the runner is blocked on. */
   approvals: Record<string, Approval[]>
   usage: Record<string, Usage>
@@ -325,6 +327,7 @@ export const useRoster = create<RosterState>((set, get) => ({
   streaming: {},
   queued: {},
   activity: {},
+  suggestions: {},
   approvals: {},
   usage: {},
   agentUsage: {},
@@ -995,6 +998,8 @@ export function reduceSessionEvent(
         streaming: { ...state.streaming, [event.sessionId]: event.active },
         // A finished turn leaves no activity to report.
         ...(event.active ? {} : { activity: withoutKey(state.activity, event.sessionId) }),
+        // A new turn makes the last suggestion stale.
+        ...(event.active ? { suggestions: withoutKey(state.suggestions, event.sessionId) } : {}),
       }
 
     case 'queued':
@@ -1003,6 +1008,14 @@ export function reduceSessionEvent(
           event.count === 0
             ? withoutKey(state.queued, event.sessionId)
             : { ...state.queued, [event.sessionId]: event.count },
+      }
+
+    case 'suggestion':
+      return {
+        suggestions:
+          event.text === null
+            ? withoutKey(state.suggestions, event.sessionId)
+            : { ...state.suggestions, [event.sessionId]: event.text },
       }
 
     case 'activity':
@@ -1075,6 +1088,7 @@ function forgetSession(state: RosterState, sessionId: string): Partial<RosterSta
     streaming: withoutKey(state.streaming, sessionId),
     queued: withoutKey(state.queued, sessionId),
     activity: withoutKey(state.activity, sessionId),
+    suggestions: withoutKey(state.suggestions, sessionId),
     approvals: withoutKey(state.approvals, sessionId),
     usage: withoutKey(state.usage, sessionId),
     planMode: withoutKey(state.planMode, sessionId),

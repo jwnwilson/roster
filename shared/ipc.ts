@@ -479,6 +479,7 @@ export type SessionEventPayload =
   | { type: 'streaming'; sessionId: string; active: boolean }
   | { type: 'queued'; sessionId: string; count: number }
   | { type: 'activity'; sessionId: string; text: string }
+  | { type: 'suggestion'; sessionId: string; text: string | null }
   | { type: 'session-deleted'; sessionId: string; agentId: string }
   | { type: 'session-archived'; sessionId: string; agentId: string }
   | { type: 'session-restored'; session: Session }

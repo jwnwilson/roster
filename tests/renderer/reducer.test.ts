@@ -659,3 +659,29 @@ describe('reduceSessionEvent — archiving and restoring', () => {
     expect(state().sessions['review']?.map((session) => session.id)).toEqual(['s9'])
   })
 })
+
+describe('reduceSessionEvent — suggested next message', () => {
+  const apply = (event: Parameters<typeof reduceSessionEvent>[1]) => {
+    useRoster.setState(reduceSessionEvent(state(), event) ?? {})
+  }
+
+  test('keeps the proposed message for its session', () => {
+    apply({ type: 'suggestion', sessionId: 's1', text: 'Add a test.' })
+
+    expect(state().suggestions).toEqual({ s1: 'Add a test.' })
+  })
+
+  test('a null suggestion clears the one before it', () => {
+    apply({ type: 'suggestion', sessionId: 's1', text: 'Add a test.' })
+    apply({ type: 'suggestion', sessionId: 's1', text: null })
+
+    expect(state().suggestions).toEqual({})
+  })
+
+  test('a new turn starting makes the suggestion stale', () => {
+    apply({ type: 'suggestion', sessionId: 's1', text: 'Add a test.' })
+    apply({ type: 'streaming', sessionId: 's1', active: true })
+
+    expect(state().suggestions).toEqual({})
+  })
+})

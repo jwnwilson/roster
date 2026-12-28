@@ -1406,6 +1406,94 @@ describe('SessionManager — allow for this session', () => {
   })
 })
 
+describe('SessionManager — a Roster decision across an app restart', () => {
+  const QUESTIONS = [
+    {
+      question: 'Which cache backend?',
+      header: 'Cache',
+      multiSelect: false,
+      options: [{ label: 'Redis' }, { label: 'In-memory' }],
+    },
+  ]
+
+  /** A manager built the way the app builds one at launch, on the same store. */
+  function relaunch(): InstanceType<typeof SessionManager> {
+    const agentStore = {
+      findAll: () => AGENTS,
+      findById: (id: string) => AGENTS.find((a) => a.id === id) ?? null,
+    }
+    const next = new SessionManager(
+      agentStore as never,
+      sessions,
+      { findAll: () => SKILLS } as never,
+      { findAll: () => SERVERS } as never,
+      usage,
+      undefined,
+      undefined,
+      undefined,
+    )
+    sessions.recoverInterruptedRuns()
+    return next
+  }
+
+  test('the unanswered decision is offered again, and answering it resumes the agent', async () => {
+    const session = sessions.create({ agentId: 'debugging', title: 'x', origin: 'you' })
+    sessions.attachRunnerSession(session.id, 'thread-1')
+    sessions.updateStatus(session.id, 'approval')
+    sessions.append({
+      sessionId: session.id,
+      kind: 'tool',
+      tool: 'request_user_decision',
+      args: 'Which cache backend?',
+      input: JSON.stringify({ questions: QUESTIONS }),
+      output: '',
+      isError: false,
+    })
+
+    const next = relaunch()
+    const [offered] = next.pendingApprovals(session.id)
+    expect(offered).toMatchObject({ toolName: 'request_user_decision', questions: QUESTIONS })
+
+    runnerStub.run.mockImplementation(streamOf([]))
+    next.respondToApproval(session.id, offered!.id, {
+      approved: true,
+      answers: { 'Which cache backend?': 'Redis' },
+    })
+
+    await vi.waitFor(() => expect(runnerStub.run).toHaveBeenCalledTimes(1))
+    const [prompt, options] = runnerStub.run.mock.calls[0]!
+    expect(JSON.stringify(prompt)).toContain('Which cache backend?')
+    expect(JSON.stringify(prompt)).toContain('Redis')
+    expect(options).toMatchObject({ resumeFrom: 'thread-1' })
+
+    // The decision is answered in the transcript, and nothing is still waiting.
+    expect(next.pendingApprovals(session.id)).toEqual([])
+    expect(sessions.openDecisions(session.id)).toEqual([])
+  })
+
+  test('a new message instead of an answer closes the old decision as unanswered', async () => {
+    const session = sessions.create({ agentId: 'debugging', title: 'x', origin: 'you' })
+    sessions.updateStatus(session.id, 'approval')
+    sessions.append({
+      sessionId: session.id,
+      kind: 'tool',
+      tool: 'request_user_decision',
+      args: 'Which cache backend?',
+      input: JSON.stringify({ questions: QUESTIONS }),
+      output: '',
+      isError: false,
+    })
+
+    const next = relaunch()
+    runnerStub.run.mockImplementation(streamOf([]))
+    await next.send(session.id, 'Actually, never mind. Try again.')
+
+    expect(next.pendingApprovals(session.id)).toEqual([])
+    const decisions = sessions.messages(session.id).filter((m) => m.kind === 'tool')
+    expect(decisions[0]).toMatchObject({ isError: true, output: expect.stringContaining('moved on') })
+  })
+})
+
 describe('SessionManager.messageSession', () => {
   test('delivers the text into the recipient session and runs its turn', async () => {
     runnerStub.run.mockImplementation(streamOf([]))
@@ -1520,5 +1608,149 @@ describe('SessionManager.messageSession', () => {
 
     expect(delivered).toBe(MAX_AGENT_MESSAGE_HOPS)
     expect(refusal).toContain('person')
+  })
+})
+
+describe('SessionManager — suggested next message', () => {
+  const suggestionEvents = (): Array<{ text: string | null }> =>
+    events.filter((e): e is { type: 'suggestion'; text: string | null } =>
+      (e as { type: string }).type === 'suggestion',
+    )
+
+  test('asks the agent for a next message once a reply finishes, without recording it', async () => {
+    runnerStub.run
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'Here is the fix.' }]))
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'Can you add a test for it?' }]))
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'Fix the leak.')
+    await vi.waitFor(() => expect(suggestionEvents()).toHaveLength(1))
+
+    expect(runnerStub.run).toHaveBeenCalledTimes(2)
+    expect(String(runnerStub.run.mock.calls[1]![0])).toContain('most likely to send next')
+    expect(suggestionEvents()[0]!.text).toBe('Can you add a test for it?')
+    // Only the real exchange is in the transcript.
+    expect(kinds()).toEqual(['text', 'text'])
+  })
+
+  test('keeps the suggestion turn out of the status and streaming indicators', async () => {
+    runnerStub.run
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'ok' }]))
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'Thanks.' }]))
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'go')
+    await vi.waitFor(() => expect(suggestionEvents()).toHaveLength(1))
+
+    const streaming = events.filter((e) => (e as { type: string }).type === 'streaming')
+    expect(streaming.map((e) => (e as { active: boolean }).active)).toEqual([true, false])
+    const statuses = events.filter((e) => (e as { type: string }).type === 'status')
+    expect(statuses.map((e) => (e as { status: string }).status)).toEqual(['running', 'done'])
+  })
+
+  test('shows nothing when the suggestion is empty or runs to paragraphs', async () => {
+    runnerStub.run
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'ok' }]))
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: '   \n' }]))
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'go')
+    await vi.waitFor(() => expect(suggestionEvents()).toHaveLength(1))
+    expect(suggestionEvents()[0]!.text).toBeNull()
+  })
+
+  test('is not asked for when the reply ended in an error', async () => {
+    runnerStub.run.mockImplementationOnce(streamOf([{ kind: 'error', message: 'boom' }]))
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'go')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(runnerStub.run).toHaveBeenCalledTimes(1)
+    expect(suggestionEvents()).toHaveLength(0)
+  })
+
+  test('is not asked for when the reply ends on a tool call rather than prose', async () => {
+    runnerStub.run.mockImplementationOnce(
+      streamOf([{ kind: 'tool', id: 't1', name: 'Bash', args: 'ls', input: undefined } as RunnerEvent]),
+    )
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'go')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(runnerStub.run).toHaveBeenCalledTimes(1)
+  })
+
+  test('yields to a message the person has already queued', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    runnerStub.run
+      .mockImplementationOnce(async function* () {
+        await gate
+        yield { kind: 'text', delta: 'first reply' } as RunnerEvent
+      })
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'second reply' }]))
+
+    const session = manager.create('debugging', 'x')
+    const first = manager.send(session.id, 'go')
+    manager.enqueue(session.id, 'next thing')
+    release()
+    await first
+    await vi.waitFor(() => expect(runnerStub.run).toHaveBeenCalledTimes(2))
+
+    // The queued message ran second, not the suggestion.
+    expect(String(runnerStub.run.mock.calls[1]![0])).toContain('next thing')
+  })
+
+  test('is not asked for a turn that was not started by a person', async () => {
+    runnerStub.run.mockImplementation(streamOf([{ kind: 'text', delta: 'scheduled reply' }]))
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'scheduled check', { recordPrompt: false })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(runnerStub.run).toHaveBeenCalledTimes(1)
+    expect(suggestionEvents()).toHaveLength(0)
+  })
+
+  test('a message sent while the suggestion is still being written takes its place', async () => {
+    let suggestionStarted!: () => void
+    const started = new Promise<void>((resolve) => {
+      suggestionStarted = resolve
+    })
+    runnerStub.run
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'reply' }]))
+      .mockImplementationOnce(async function* (_prompt: string, opts: { signal: AbortSignal }) {
+        suggestionStarted()
+        await new Promise<void>((resolve) => opts.signal.addEventListener('abort', () => resolve()))
+        yield { kind: 'text', delta: 'Half a sugg' } as RunnerEvent
+      })
+      .mockImplementationOnce(streamOf([{ kind: 'text', delta: 'answer' }]))
+
+    const session = manager.create('debugging', 'x')
+    await manager.send(session.id, 'go')
+    await started
+    manager.enqueue(session.id, 'actually, do this instead')
+
+    await vi.waitFor(() => expect(runnerStub.run.mock.calls.length).toBeGreaterThanOrEqual(3))
+    expect(String(runnerStub.run.mock.calls[2]![0])).toContain('actually, do this instead')
+    // The overtaken suggestion is cleared, not shown.
+    expect(suggestionEvents()[0]!.text).toBeNull()
+  })
+})
+
+describe('cleanSuggestion', () => {
+  test('keeps the first line and strips quotes and whitespace', async () => {
+    const { cleanSuggestion } = await import('@main/sessions/suggestion')
+    expect(cleanSuggestion('  "Add a regression test."\nSome more')).toBe('Add a regression test.')
+  })
+
+  test('returns null for nothing, or for something too long to be a message', async () => {
+    const { cleanSuggestion } = await import('@main/sessions/suggestion')
+    expect(cleanSuggestion('  \n ')).toBeNull()
+    expect(cleanSuggestion('x'.repeat(400))).toBeNull()
   })
 })

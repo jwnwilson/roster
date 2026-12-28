@@ -60,6 +60,7 @@ import { createTasksMcpServer, type TaskTools } from '../runners/taskTools'
 import { createPlansMcpServer, type PlanTools } from '../runners/planTools'
 import { createMemoryMcpServer, type MemoryTools } from '../runners/memoryTools'
 import { createScheduleMcpServer, type ScheduleTools } from '../runners/scheduleTools'
+import { SUGGESTION_PROMPT, cleanSuggestion } from './suggestion'
 import { describeActivity, THINKING } from './activity'
 import { cancelledNote, scheduledNote, type ScheduleNote } from './scheduleNotes'
 import { resolveSessionProject } from './defaultProject'
@@ -89,6 +90,11 @@ export interface SendOptions {
    * plus one, so MAX_AGENT_MESSAGE_HOPS bounds a chain however it is answered.
    */
   agentHops?: number
+  /**
+   * The hidden turn that proposes the person's next message. Its prose is
+   * never written to the transcript, and it runs in planning mode so it cannot act.
+   */
+  suggestion?: boolean
 }
 
 /** The outcome of sending a message into another session. */
@@ -128,6 +134,8 @@ export type SessionEvent =
   | { type: 'queued'; sessionId: string; count: number }
   /** What the agent is doing right now, for the streaming indicator. */
   | { type: 'activity'; sessionId: string; text: string }
+  /** A proposed next message, or null when there is none to show. */
+  | { type: 'suggestion'; sessionId: string; text: string | null }
   | { type: 'session-deleted'; sessionId: string; agentId: string }
   /** Put away: out of its agent's list until it is restored. */
   | { type: 'session-archived'; sessionId: string; agentId: string }
@@ -189,6 +197,12 @@ interface ActiveRun {
    */
   done: Promise<void>
   finish: () => void
+  /** True for the hidden suggestion turn; see SendOptions.suggestion. */
+  suggestion: boolean
+  /** The suggestion's raw text, accumulated rather than written. */
+  suggestionText: string
+  /** Set when a person's message overtook this suggestion. */
+  discarded: boolean
 }
 
 /**
@@ -198,6 +212,39 @@ interface ActiveRun {
  * This is the only place that knows a turn is in progress — the stores hold
  * finished state, the runner holds none.
  */
+
+/** The questions a Roster decision asked, as stored with its request. */
+function questionsOf(message: ToolMessage): Question[] {
+  try {
+    const parsed = JSON.parse(message.input ?? '{}') as { questions?: unknown }
+    return Array.isArray(parsed.questions) ? (parsed.questions as Question[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** A stored, unanswered decision, shaped the way the banner and card expect. */
+function decisionApproval(message: ToolMessage): Approval {
+  return {
+    id: message.id,
+    sessionId: message.sessionId,
+    toolName: 'request_user_decision',
+    command: message.args,
+    questions: questionsOf(message),
+    status: 'pending',
+    createdAt: message.createdAt,
+  }
+}
+
+/** The turn that resumes after a decision: each question with its answer. */
+function answeredPrompt(questions: Question[], answers: Record<string, string>): string {
+  const lines = questions.map((q) => `- ${q.question}: ${answers[q.question] ?? '(no answer)'}`)
+  return [
+    'The user answered your questions. The app restarted while you were waiting, so carry on from where you left off:',
+    ...lines,
+  ].join('\n')
+}
+
 export class SessionManager {
   /** Installed by the app; the callback must confirm before executing. */
   testLocalDesktop?: (agentName: string) => Promise<DesktopTestResult>
@@ -525,6 +572,13 @@ export class SessionManager {
    */
   enqueue(sessionId: string, prompt: string, options: SendOptions = {}): void {
     if (this.active.has(sessionId)) {
+      // A person's message overtakes a suggestion still being written; the
+      // suggestion is worth nothing once they have said something else.
+      const running = this.active.get(sessionId)
+      if (running?.suggestion && options.suggestion !== true) {
+        running.discarded = true
+        running.abort.abort()
+      }
       const queue = this.queued.get(sessionId) ?? []
       queue.push({ prompt, options })
       this.queued.set(sessionId, queue)
@@ -557,6 +611,8 @@ export class SessionManager {
       return
     }
 
+    this.closeOpenDecisions(sessionId)
+
     // The user's own message is persisted before the run, so it survives a
     // crash mid-turn. Skipped when the transcript already carries the prompt;
     // see SendOptions.recordPrompt.
@@ -588,6 +644,9 @@ export class SessionManager {
       flushTimer: null,
       done,
       finish,
+      suggestion: options.suggestion === true,
+      suggestionText: '',
+      discarded: false,
     }
     this.active.set(sessionId, run)
 
@@ -600,9 +659,12 @@ export class SessionManager {
     // with the run still in `active` and its `done` promise unresolved —
     // which is precisely what stop() waits on before a session is deleted.
     try {
-      this.setStatus(sessionId, 'running')
-      this.emit({ type: 'streaming', sessionId, active: true })
-      this.emit({ type: 'activity', sessionId, text: THINKING })
+      // The suggestion turn is hidden: no status, streaming or activity.
+      if (!run.suggestion) {
+        this.setStatus(sessionId, 'running')
+        this.emit({ type: 'streaming', sessionId, active: true })
+        this.emit({ type: 'activity', sessionId, text: THINKING })
+      }
 
       // Which of Roster's own tools this agent holds is decided once, here,
       // and the same answer serves both runners. How they are delivered is
@@ -681,7 +743,8 @@ export class SessionManager {
 
       for await (const event of stream) this.handle(sessionId, run, event)
     } catch (cause) {
-      this.failTurn(sessionId, cause instanceof Error ? cause.message : String(cause))
+      // A failed suggestion is simply no suggestion; it must not mark the session as errored.
+      if (!run.suggestion) this.failTurn(sessionId, cause instanceof Error ? cause.message : String(cause))
     } finally {
       this.cancelDecisionTools(sessionId, run)
       // First, and before anything else this turn writes: the bridge is the
@@ -706,16 +769,37 @@ export class SessionManager {
       // Whatever is still buffered belongs to this turn, not the next.
       this.flushText(sessionId, run)
       this.active.delete(sessionId)
-      this.emit({ type: 'streaming', sessionId, active: false })
-      if (this.sessions.findById(sessionId)?.status === 'running') {
-        this.setStatus(sessionId, 'done')
+      // Decided before the status moves on, since it reads whether the turn ended cleanly.
+      // Only for a turn a person started. A scheduled run or an agent's message
+      // has nobody waiting on the proposal, and would double its cost.
+      const personTurn =
+        options.recordPrompt !== false && options.author === undefined && (options.agentHops ?? 0) === 0
+      const suggest = !run.suggestion && personTurn && this.wantsSuggestion(sessionId, run)
+      if (run.suggestion) {
+        this.emit({
+          type: 'suggestion',
+          sessionId,
+          text: run.discarded ? null : cleanSuggestion(run.suggestionText),
+        })
+      } else {
+        this.emit({ type: 'streaming', sessionId, active: false })
+        if (this.sessions.findById(sessionId)?.status === 'running') {
+          this.setStatus(sessionId, 'done')
+        }
+        // Only when nothing is waiting: approving a plan queues the build behind
+        // the planning turn, and settling here would cancel it before it ran.
+        if (!this.queued.has(sessionId)) this.settleBuild(sessionId)
       }
-      // Only when nothing is waiting: approving a plan queues the build behind
-      // the planning turn, and settling here would cancel it before it ran.
-      if (!this.queued.has(sessionId)) this.settleBuild(sessionId)
       // Last, and after every write above: anyone waiting on this turn is
       // waiting to be sure the session is no longer being written to.
       run.finish()
+      if (suggest) {
+        this.enqueue(sessionId, SUGGESTION_PROMPT, {
+          recordPrompt: false,
+          suggestion: true,
+          planMode: true,
+        })
+      }
       this.drain(sessionId)
     }
   }
@@ -878,6 +962,10 @@ export class SessionManager {
   private handle(sessionId: string, run: ActiveRun, event: RunnerEvent): void {
     switch (event.kind) {
       case 'text':
+        if (run.suggestion) {
+          run.suggestionText += event.delta
+          return
+        }
         this.bufferAssistantText(sessionId, run, event.delta)
         return
 
@@ -980,6 +1068,7 @@ export class SessionManager {
         return
 
       case 'error':
+        if (run.suggestion) return
         this.failTurn(sessionId, event.message)
         return
     }
@@ -1073,7 +1162,10 @@ export class SessionManager {
 
   respondToApproval(sessionId: string, approvalId: string, decision: ApprovalDecision): void {
     const run = this.active.get(sessionId)
-    if (!run) return
+    if (!run) {
+      this.answerRestoredDecision(sessionId, approvalId, decision)
+      return
+    }
 
     const resolveDecision = run.decisionResolvers.get(approvalId)
     if (resolveDecision) {
@@ -1089,6 +1181,53 @@ export class SessionManager {
     this.emit({ type: 'approval-resolved', sessionId, approvalId })
     // The agent resumes work the moment it is answered.
     if (run.approvals.size === 0) this.setStatus(sessionId, 'running')
+  }
+
+  /**
+   * Answers a decision left open by a restart. Nothing is blocked on it any
+   * more, so the answer goes back to the agent as the next turn, on the same
+   * thread, rather than into a tool call that no longer exists.
+   */
+  private answerRestoredDecision(
+    sessionId: string,
+    approvalId: string,
+    decision: ApprovalDecision,
+  ): void {
+    const message = this.sessions.openDecisions(sessionId).find((m) => m.id === approvalId)
+    if (!message) return
+
+    const answers = decision.answers ?? {}
+    const completed: ToolMessage = {
+      ...message,
+      output: decision.approved ? JSON.stringify({ answers }) : decision.reason ?? 'Denied',
+      isError: !decision.approved,
+    }
+    this.sessions.update(completed)
+    this.emit({ type: 'message-updated', sessionId, message: completed })
+    this.emit({ type: 'approval-resolved', sessionId, approvalId })
+
+    const prompt = decision.approved
+      ? answeredPrompt(questionsOf(message), answers)
+      : `The user did not answer your question${decision.reason ? `: ${decision.reason}` : '.'}`
+    // The answer is already in the transcript, in the decision row itself.
+    this.enqueue(sessionId, prompt, { recordPrompt: false })
+  }
+
+  /**
+   * A new turn is the person moving on. A decision still open from before a
+   * restart closes as unanswered, rather than staying offered for ever.
+   */
+  private closeOpenDecisions(sessionId: string): void {
+    for (const message of this.sessions.openDecisions(sessionId)) {
+      const closed: ToolMessage = {
+        ...message,
+        output: 'The conversation moved on before you answered.',
+        isError: true,
+      }
+      this.sessions.update(closed)
+      this.emit({ type: 'message-updated', sessionId, message: closed })
+      this.emit({ type: 'approval-resolved', sessionId, approvalId: message.id })
+    }
   }
 
   /** Takes an approval off the banner that the runner no longer needs answered. */
@@ -1117,7 +1256,12 @@ export class SessionManager {
   }
 
   pendingApprovals(sessionId: string): Approval[] {
-    return [...(this.active.get(sessionId)?.approvals.values() ?? [])]
+    const run = this.active.get(sessionId)
+    if (run) return [...run.approvals.values()]
+    // No turn is live, so nothing is blocked in memory. A Roster decision
+    // the agent was waiting on before a restart is still in the transcript:
+    // put it back in front of the person.
+    return this.sessions.openDecisions(sessionId).map(decisionApproval)
   }
 
   /* ---- helpers ----------------------------------------------------------- */
@@ -1126,6 +1270,18 @@ export class SessionManager {
     const stored = this.sessions.append(message)
     this.emit({ type: 'message', sessionId, message: stored })
     return stored
+  }
+
+  /**
+   * Whether a finished turn should be followed by a suggestion. Only after a
+   * clean reply that ends in the agent's prose, and only when nothing is
+   * waiting: a queued message of the person's always comes first.
+   */
+  private wantsSuggestion(sessionId: string, run: ActiveRun): boolean {
+    if (run.abort.signal.aborted || this.queued.has(sessionId)) return false
+    if (this.sessions.findById(sessionId)?.status !== 'running') return false
+    const last = this.sessions.messages(sessionId).at(-1)
+    return last?.kind === 'text' && last.role === 'assistant' && last.who !== 'roster'
   }
 
   private setStatus(sessionId: string, status: Session['status']): void {

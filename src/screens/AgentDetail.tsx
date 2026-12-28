@@ -78,6 +78,7 @@ function AgentDetailBody({ agent }: { agent: Agent }) {
   const streaming = useRoster((s) => (activeId ? (s.streaming[activeId] ?? false) : false))
   const queuedCount = useRoster((s) => (activeId ? (s.queued[activeId] ?? 0) : 0))
   const activity = useRoster((s) => (activeId ? s.activity[activeId] : undefined))
+  const suggestion = useRoster((s) => (activeId ? s.suggestions[activeId] : undefined))
   const approvals = useRoster(
     useShallow((s) => (activeId ? (s.approvals[activeId] ?? []) : [])),
   )
@@ -264,6 +265,7 @@ function AgentDetailBody({ agent }: { agent: Agent }) {
               queuedCount={queuedCount}
               streamingText={activity ?? `${agent.name} is working…`}
               skillsLine={`skills: ${agent.skills.join(', ') || 'none'}`}
+              {...(suggestion !== undefined && !streaming ? { suggestion } : {})}
               shell={{
                 agentName: agent.name,
                 runner: agent.runner,

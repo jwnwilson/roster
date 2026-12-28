@@ -20,7 +20,8 @@ export interface ApprovalAnswer {
 /** Drives sessions: creating, sending, cancelling, archiving and approvals. */
 export interface SessionRuns {
   create(agentId: string, title?: string, projectId?: string | null, owner?: string | null): Session
-  enqueue(sessionId: string, prompt: string, options?: SendOptions): void
+  /** `suggestion` marks the hidden turn that proposes the next message; a person's message never sets it. */
+  enqueue(sessionId: string, prompt: string, options?: SendOptions & { suggestion?: boolean }): void
   cancel(sessionId: string): void
   /** Stops a session's turn and waits for it to halt; a permanent delete starts here. */
   stop(sessionId: string): Promise<void>
