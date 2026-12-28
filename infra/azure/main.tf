@@ -143,7 +143,7 @@ resource "azurerm_linux_virtual_machine" "vm" {
   custom_data = base64encode(templatefile("${path.module}/templates/cloud-init.yaml.tftpl", {
     vm_name             = var.vm_name
     admin_username      = var.admin_username
-    openhands_image     = var.openhands_image
+    canvas_image        = var.canvas_image
     auth0_domain        = var.auth0_domain
     auth0_client_id     = var.auth0_client_id
     auth0_client_secret = var.auth0_client_secret

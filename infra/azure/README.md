@@ -1,6 +1,6 @@
 # Azure harness VM (ROS-67)
 
-Terraform for one small Azure VM that runs OpenHands behind Caddy and
+Terraform for one small Azure VM that runs Agent Canvas (OpenHands) behind Caddy and
 oauth2-proxy, with Auth0 login. See
 `docs/adr/2026-09-19-azure-agent-vm-for-harness-comparison.md` for the decision.
 
@@ -18,6 +18,7 @@ has a place for it later.
 - Daily auto-shutdown schedule
 - Monthly resource-group budget with 80% and 100% email alerts
 - cloud-init that writes `/srv/harness/` (compose, Caddyfile, `.env`) and starts the stack
+- Data disk layout: `canvas/` (Canvas state, uid 10001) and `projects/` (mounted at `/projects`)
 
 NSG: 443 and 22 from `owner_ip_cidr` only; 80 from the internet (Let's Encrypt
 HTTP-01 and redirect only).
@@ -47,7 +48,14 @@ One workspace per VM. For a second VM, use a new `vm_name` in its own state.
   sharing the VM.
 - **Public IP.** Access is limited by NSG and Auth0, not a VPN. Update
   `owner_ip_cidr` if your IP changes.
-- **OpenHands image tag.** The default `openhands_image` is unverified. Confirm
-  the tag before the first apply.
+- **Agent Canvas image.** `canvas_image` is pinned to `ghcr.io/openhands/agent-canvas:1.60.0`,
+  taken from the OpenHands/OpenHands README (Option 2). Check it still pulls and
+  that the UI loads at `/canvas` before relying on it.
+- **No multi-sandbox mode.** Each conversation does not get its own container.
+  That needs the host Docker socket, which is root-equivalent, so it is a
+  deliberate follow-up.
+- **Public-mode key.** The upstream VM guide uses `LOCAL_BACKEND_API_KEY` with
+  `--public`. This stack uses Auth0 in front instead; the Canvas session key is
+  not set yet. Decide whether to add it as a second factor.
 - **Not yet tested against Azure.** `terraform validate` and cloud-init render
   checks only. No `plan` or `apply` has been run.

@@ -71,10 +71,10 @@ variable "budget_alert_emails" {
   type        = list(string)
 }
 
-variable "openhands_image" {
-  description = "OpenHands container image. Verify the tag before first apply."
+variable "canvas_image" {
+  description = "Agent Canvas (OpenHands) container image. Pinned to the release documented in OpenHands/OpenHands README (Option 2, Docker sandbox)."
   type        = string
-  default     = "docker.openhands.dev/openhands/openhands:latest"
+  default     = "ghcr.io/openhands/agent-canvas:1.60.0"
 }
 
 variable "auth0_domain" {

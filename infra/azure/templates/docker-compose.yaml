@@ -1,6 +1,6 @@
 # Stack for one harness VM. Values come from /srv/harness/.env.
-# Only Caddy is published. OpenHands and oauth2-proxy are reachable only on the
-# compose network, so the Auth0 check cannot be skipped.
+# Only Caddy is published. Agent Canvas and oauth2-proxy are reachable only on
+# the compose network, so the Auth0 check cannot be skipped.
 services:
   caddy:
     image: caddy:2
@@ -16,7 +16,7 @@ services:
       - caddy_config:/config
     depends_on:
       - oauth2-proxy
-      - openhands
+      - agent-canvas
 
   oauth2-proxy:
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
@@ -38,14 +38,17 @@ services:
     volumes:
       - ./emails.txt:/etc/oauth2-proxy/emails.txt:ro
 
-  openhands:
-    image: ${OPENHANDS_IMAGE}
+  agent-canvas:
+    image: ${CANVAS_IMAGE}
     restart: unless-stopped
-    # Sandbox containers are started through the host Docker socket, so the
-    # OpenHands runtime runs on this VM.
+    # Option 2 from the upstream README: one Docker sandbox, no host Docker
+    # socket. Mounting /var/run/docker.sock would give the agent root on the VM,
+    # so the multi-sandbox mode (Option 3) is a deliberate follow-up.
+    environment:
+      AGENT_CANVAS_ALLOW_LAN_SESSION_KEY: "true"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ${DATA_DIR}/openhands:/.openhands
+      - ${DATA_DIR}/canvas:/home/openhands/.openhands
+      - ${DATA_DIR}/projects:/projects
 
 volumes:
   caddy_data:
