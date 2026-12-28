@@ -1,0 +1,72 @@
+{
+  "dialogs": [
+    {
+      "type": "warning",
+      "buttons": [
+        "Cancel",
+        "Delete"
+      ],
+      "defaultId": 0,
+      "cancelId": 0,
+      "message": "Delete \"Wiring session 1798493467197\"?",
+      "detail": "Its transcript, its plans and its spend are deleted with it. This permanently removes the session and cannot be undone.",
+      "answered": 1
+    }
+  ],
+  "results": [
+    {
+      "step": "00 stub installed in main process (showMessageBox, labelled wiring check)",
+      "expected": "stub active",
+      "observed": "stub active",
+      "pass": true
+    },
+    {
+      "step": "01 create agent",
+      "expected": "agent id returned",
+      "observed": "wiring-agent-1798493467197",
+      "pass": true
+    },
+    {
+      "step": "02 create session",
+      "expected": "session id returned",
+      "observed": "7977ded2-cd89-4a5f-aa7d-84f446d8dc8a",
+      "pass": true
+    },
+    {
+      "step": "03 archive session (precondition for Delete)",
+      "expected": "session archived",
+      "observed": "archived true",
+      "pass": true
+    },
+    {
+      "step": "05a dialog asked on Delete: message text",
+      "expected": "Delete \"Wiring session…\"? with warning type",
+      "observed": "{\"message\":\"Delete \\\"Wiring session 1798493467197\\\"?\",\"type\":\"warning\"}",
+      "pass": true
+    },
+    {
+      "step": "05b dialog button labels and cancel mapping",
+      "expected": "buttons [Cancel, Delete]; cancelId 0",
+      "observed": "{\"buttons\":[\"Cancel\",\"Delete\"],\"cancelId\":0,\"defaultId\":0}",
+      "pass": true
+    },
+    {
+      "step": "05 delete -> Cancel (wiring): remove resolves false; session kept",
+      "expected": "false; still archived",
+      "observed": "resolved false; still archived true; events []",
+      "pass": true
+    },
+    {
+      "step": "06 delete -> Delete (wiring): dialog answered Delete; remove resolves true; session gone",
+      "expected": "true; gone",
+      "observed": "answered 1; resolved true; gone true",
+      "pass": true
+    },
+    {
+      "step": "07 session-deleted broadcast reaches renderer (wiring)",
+      "expected": "session-deleted in renderer events",
+      "observed": "[\"session-deleted\"]",
+      "pass": true
+    }
+  ]
+}
