@@ -1,9 +1,5 @@
 # Roster. One replica: the roster lives in one SQLite file on one volume.
 
-# Names of docker-registry Secrets the pods pull with. The image stays private
-# on ghcr.io; create the Secret (e.g. ghcr-pull) yourself before install.
-imagePullSecrets: []
-
 image:
   # Build with `docker buildx build --platform linux/arm64,linux/amd64 --push`
   # so the tag is a multi-arch manifest; k3s on a Raspberry Pi class box pulls arm64.
@@ -39,7 +35,7 @@ auth:
 # The keys the agent CLIs read. Create the Secret yourself; each key is optional.
 agentKeys:
   existingSecret: roster-agent-keys
-  # Each name here is injected from the same-named key in the Secret, and only these.
+  # Names of the variables the Secret supplies, injected as env from it.
   variables:
     - ANTHROPIC_API_KEY
     - OPENAI_API_KEY

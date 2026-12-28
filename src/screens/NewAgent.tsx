@@ -14,7 +14,6 @@ import {
   ProviderPicker,
   SystemPromptField,
 } from '@/components/AgentFields'
-import { ClaudeTokenCard } from '@/components/ClaudeTokenCard'
 import { projectPickerProjects, useRoster } from '@/state/store'
 import { messageFor } from '@/lib/errors'
 
@@ -129,8 +128,6 @@ export function NewAgent() {
         <SystemPromptField value={newPrompt} onChange={setNewPrompt} />
 
         <ProviderPicker runners={runners} value={newRunner} onChange={setNewRunner} />
-
-        {newRunner === 'claude' ? <ClaudeTokenCard /> : null}
 
         {newRunner === 'pi' ? (
           <ModelPicker models={models} value={newModel} onChange={setNewModel} onModelsChanged={setModels} />

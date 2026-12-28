@@ -49,13 +49,6 @@ export interface RosterApi {
     maximize(): void
     close(): void
   }
-  claudeToken: {
-    /** Whether Roster holds a Claude token. The token itself is never returned. */
-    status(): Promise<{ stored: boolean }>
-    /** Saves a token from `claude setup-token`, encrypted by the OS. */
-    save(token: string): Promise<{ stored: boolean }>
-    clear(): Promise<{ stored: boolean }>
-  }
   runners: {
     list(): Promise<RunnerStatus[]>
     models(runnerId: string): Promise<ModelInfo[]>
@@ -569,10 +562,6 @@ export const CHANNELS = {
   notionAuthStatus: 'notion:authStatus',
   notionBeginAuth: 'notion:beginAuth',
   notionClearAuth: 'notion:clearAuth',
-
-  claudeTokenStatus: 'claudeToken:status',
-  claudeTokenSave: 'claudeToken:save',
-  claudeTokenClear: 'claudeToken:clear',
 
   projectsList: 'projects:list',
   projectsCreate: 'projects:create',

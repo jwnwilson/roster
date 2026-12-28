@@ -6,7 +6,7 @@ const BARE: DetectDeps = {
   which: async () => null,
   version: async () => null,
   readFile: async () => null,
-  claudeTokenStored: async () => false,
+  keychainHas: async () => false,
   env: {},
 }
 
@@ -34,8 +34,8 @@ describe('detectRunner — not installed', () => {
 describe('detectRunner — claude', () => {
   const installed = { which: async () => '/usr/local/bin/claude', version: async () => '2.1.241' }
 
-  test('is ready via a Roster-stored Claude token', async () => {
-    const status = await detectRunner('claude', deps({ ...installed, claudeTokenStored: async () => true }))
+  test('is ready via a keychain subscription login', async () => {
+    const status = await detectRunner('claude', deps({ ...installed, keychainHas: async () => true }))
 
     expect(status.ready).toBe(true)
     expect(status.auth).toBe('subscription')
@@ -55,7 +55,7 @@ describe('detectRunner — claude', () => {
   test('prefers an explicit API key over a stored subscription', async () => {
     const status = await detectRunner(
       'claude',
-      deps({ ...installed, claudeTokenStored: async () => true, env: { ANTHROPIC_API_KEY: 'sk-ant' } }),
+      deps({ ...installed, keychainHas: async () => true, env: { ANTHROPIC_API_KEY: 'sk-ant' } }),
     )
 
     expect(status.auth).toBe('api-key')
@@ -66,10 +66,10 @@ describe('detectRunner — claude', () => {
 
     expect(status.installed).toBe(true)
     expect(status.ready).toBe(false)
-    expect(status.detail).toMatch(/claude setup-token/)
+    expect(status.detail).toMatch(/claude auth login/)
   })
 
-  test('falls back to a credentials file when no token is stored', async () => {
+  test('falls back to a credentials file when no keychain is available', async () => {
     const status = await detectRunner(
       'claude',
       deps({ ...installed, readFile: async (p) => (p.endsWith('.credentials.json') ? '{}' : null) }),

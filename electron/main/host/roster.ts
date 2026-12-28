@@ -44,7 +44,6 @@ import { seedBoardIfEmpty } from '../core/store/seedBoard'
 import { prepareFirstRun, dismissSetup, markPermissionsReviewed } from '../core/store/firstRun'
 import { selectVoiceEngine, type VoiceEngineSelection } from '../voice/engine'
 import { VoiceModelStore } from '../voice/modelStore'
-import { ClaudeTokenStore, claudeTokenPath, claudeTokenStore, setClaudeTokenStore } from '../auth/claudeToken'
 
 /** What a host supplies. Everything else is decided here, once. */
 export interface RosterHostOptions {
@@ -193,8 +192,6 @@ export async function startRoster(options: RosterHostOptions): Promise<RosterHos
   // existing libraries too. Never overwrites a skill the user has changed.
   await installBundledSkills(options.bundledSkillsDir)
 
-  // The token store must exist before detection: Claude's status depends on it.
-  setClaudeTokenStore(new ClaudeTokenStore(claudeTokenPath(), options.secretBox))
   // Detect first: an agent's status depends on whether its runner is usable,
   // and first-run seeding will only point agents at a CLI that is installed.
   runners = await detectRunners()
@@ -355,20 +352,6 @@ export async function startRoster(options: RosterHostOptions): Promise<RosterHos
       runners = await detectRunners()
       if (runners.get('pi')?.ready !== before) await agentStore.load()
       return [...runners.values()]
-    }),
-    // The token itself never goes back to the renderer: only whether one is saved.
-    [CHANNELS.claudeTokenStatus]: invoke(async () => ({ stored: await claudeTokenStore().has() })),
-    [CHANNELS.claudeTokenSave]: invoke(async (_c, token: string) => {
-      await claudeTokenStore().save(token)
-      runners = await detectRunners()
-      await agentStore.load()
-      return { stored: true }
-    }),
-    [CHANNELS.claudeTokenClear]: invoke(async () => {
-      await claudeTokenStore().clear()
-      runners = await detectRunners()
-      await agentStore.load()
-      return { stored: false }
     }),
     [CHANNELS.runnersCheckModels]: invoke((_c, _runnerId: string, providerId: string) =>
       piRunner().checkModels(providerId),

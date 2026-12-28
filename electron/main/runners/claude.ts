@@ -3,7 +3,6 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { ModelInfo, RunnerStatus } from '../../../shared/types'
 import { EXIT_PLAN_MODE } from '../../../shared/plans'
 import { detectAllRunners } from '../auth/probes'
-import { storedClaudeToken } from '../auth/claudeToken'
 import { catalogModelIds } from './claudeCatalog'
 import { normalizeClaudeMessage } from './normalizeClaude'
 import { summarisePlan } from '../core/plans/summary'
@@ -162,9 +161,6 @@ export class ClaudeRunner implements Runner {
     // Imported lazily so the module graph — and the tests that only touch the
     // normalizer — never pull in the SDK runtime.
     const { query } = await import('@anthropic-ai/claude-agent-sdk')
-    // Roster's own token, when one is saved. Passed to the CLI so it does not
-    // read its own Keychain item (which prompts for the admin password).
-    const token = await storedClaudeToken()
 
     const response = query({
       prompt,
@@ -172,9 +168,6 @@ export class ClaudeRunner implements Runner {
         cwd: options.cwd,
         model: options.model,
         abortController: toController(options.signal),
-        ...(token !== null
-          ? { env: { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: token } as Record<string, string> }
-          : {}),
         canUseTool: (toolName, input) =>
           shouldAutoApprove(
             toolName,

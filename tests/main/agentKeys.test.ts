@@ -43,7 +43,7 @@ describe('the keys a harness is started with', () => {
       which: async (command) => `/usr/local/bin/${command}`,
       version: async () => '1.0.0',
       readFile: async () => null,
-      claudeTokenStored: async () => false,
+      keychainHas: async () => false,
       env: { ...KEYS },
     }
 

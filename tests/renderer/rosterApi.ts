@@ -11,11 +11,6 @@ export function installRosterApi(overrides: DeepPartial<RosterApi> = {}): Roster
     desktop: { check: vi.fn(), requestAccessibility: vi.fn(), test: vi.fn() },
     window: { minimize: vi.fn(), maximize: vi.fn(), close: vi.fn() },
     files: { readImage: vi.fn().mockResolvedValue(null) },
-    claudeToken: {
-      status: vi.fn().mockResolvedValue({ stored: false }),
-      save: vi.fn().mockResolvedValue({ stored: true }),
-      clear: vi.fn().mockResolvedValue({ stored: false }),
-    },
     runners: {
       list: vi.fn().mockResolvedValue([]),
       models: vi.fn().mockResolvedValue([]),

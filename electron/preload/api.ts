@@ -47,12 +47,6 @@ const api: RosterApi = {
     readImage: (path) => ipc.invoke(CHANNELS.filesReadImage, path),
   },
 
-  claudeToken: {
-    status: () => ipc.invoke(CHANNELS.claudeTokenStatus),
-    save: (token: string) => ipc.invoke(CHANNELS.claudeTokenSave, token),
-    clear: () => ipc.invoke(CHANNELS.claudeTokenClear),
-  },
-
   runners: {
     list: () => ipc.invoke(CHANNELS.runnersList),
     models: (runnerId) => ipc.invoke(CHANNELS.runnersModels, runnerId),
