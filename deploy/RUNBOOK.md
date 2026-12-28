@@ -87,7 +87,7 @@ credentials, and changing it breaks the values already sealed.
     # store sealing.key in your password manager, then:
     rm sealing.key
 
-**Agent keys** (optional), one variable per key you have. Every key in this Secret becomes an environment variable:
+**Agent keys** (optional), one key per variable you have. Only the names in `agentKeys.variables` (default: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`) are injected; any other key in this Secret is ignored:
 
     read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
     kubectl -n roster create secret generic roster-agent-keys \
