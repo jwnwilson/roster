@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type {
+  Customisation,
   Agent,
   AgentUsage,
   Approval,
@@ -30,7 +31,16 @@ import { ARCHIVED_STATUS, BOARD_STATUSES, type ColumnStatus } from '@shared/type
 import { messageFor } from '@/lib/errors'
 import { readFlag, writeFlag } from '@/lib/uiPreference'
 
-export type Screen = 'grid' | 'agent' | 'skills' | 'mcp' | 'new' | 'tasks' | 'spend' | 'archived'
+export type Screen =
+  | 'grid'
+  | 'agent'
+  | 'skills'
+  | 'mcp'
+  | 'new'
+  | 'tasks'
+  | 'spend'
+  | 'customise'
+  | 'archived'
 export type PaneMode = 'chat' | 'terminal'
 export type McpTab = 'installed' | 'registry' | 'desktop'
 export type TaskTab = 'comments' | 'history'
@@ -101,6 +111,8 @@ export interface RosterState {
   /** agentId -> the last few lines of its most recent session. */
   transcripts: Record<string, TranscriptLine[]>
   projects: Project[]
+  /** Customised copies of Roster, in creation order (plan 1f098a). */
+  customisations: Customisation[]
   /**
    * Each project's repositories, primary first, by project id.
    *
@@ -246,6 +258,7 @@ export interface RosterState {
   setMcpServers(servers: McpServer[]): void
   setSkills(skills: Skill[]): void
   setProjects(projects: Project[]): void
+  setCustomisations(copies: Customisation[]): void
   setProjectRepos(projectId: string, repos: readonly ProjectRepo[]): void
   setTasks(tasks: Task[]): void
   setSetup(setup: SetupState): void
@@ -334,6 +347,7 @@ export const useRoster = create<RosterState>((set, get) => ({
   spendByProject: {},
   transcripts: {},
   projects: [],
+  customisations: [],
   projectRepos: {},
   tasks: [],
   taskComments: {},
@@ -404,6 +418,7 @@ export const useRoster = create<RosterState>((set, get) => ({
   setMcpServers: (mcpServers) => set({ mcpServers }),
   setSkills: (skills) => set({ skills }),
   setProjects: (projects) => set({ projects }),
+  setCustomisations: (customisations) => set({ customisations }),
   setProjectRepos: (projectId, repos) =>
     set((s) => ({ projectRepos: { ...s.projectRepos, [projectId]: repos } })),
   setTasks: (tasks) => set({ tasks }),

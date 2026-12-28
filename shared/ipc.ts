@@ -3,6 +3,7 @@ import type { PermissionKind, PermissionReport } from './permissions'
 import type {
   Agent,
   Approval,
+  Customisation,
   McpServer,
   Message,
   ModelInfo,
@@ -26,6 +27,7 @@ import type {
 } from './types'
 import type { NotionAuthStatus, NotionStatusMap } from './notion'
 import type { VoiceModelProgress, VoiceModelStatus, VoiceStatus } from './voice'
+import type { NewCustomisationInput } from './customise'
 
 /**
  * The contract exposed on `window.roster`. The renderer may only reach the
@@ -195,6 +197,19 @@ export interface RosterApi {
     /** What each Roster status is called in Notion. */
     statusMap(): Promise<NotionStatusMap>
     saveStatusMap(map: NotionStatusMap): Promise<NotionStatusMap>
+  }
+  /**
+   * Customised copies of Roster (plan 1f098a). Creating one clones main in
+   * the background; progress arrives through onChanged, not the promise.
+   */
+  customisations: {
+    list(): Promise<Customisation[]>
+    /** Refused, with the reason, unless acknowledged and named. */
+    create(input: NewCustomisationInput): Promise<Customisation>
+    /** Runs provisioning again for a failed copy. */
+    retry(id: string): Promise<Customisation>
+    /** Fires with the whole list whenever a copy changes, each step included. */
+    onChanged(listener: (copies: Customisation[]) => void): () => void
   }
   projects: {
     /** Every project, archived ones included — the renderer splits them. */
@@ -571,6 +586,11 @@ export const CHANNELS = {
   projectsReadNotes: 'projects:readNotes',
   projectsWriteNotes: 'projects:writeNotes',
   projectsNotesChanged: 'projects:notesChanged', // broadcast, not invoke
+
+  customisationsList: 'customisations:list',
+  customisationsCreate: 'customisations:create',
+  customisationsRetry: 'customisations:retry',
+  customisationsChanged: 'customisations:changed', // broadcast, not invoke
   projectsReposList: 'projects:repos:list',
   projectsReposAdd: 'projects:repos:add',
   projectsReposUpdate: 'projects:repos:update',

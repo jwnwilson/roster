@@ -704,3 +704,30 @@ export interface SetupState {
    */
   permissionsReviewed: boolean
 }
+
+/**
+ * A customised copy of Roster (plan 1f098a). Its status is one of
+ * COPY_STATUSES in shared/customise.ts. `step` is what provisioning is doing
+ * right now, shown on the copy's card; it is not stored, so it is null once
+ * provisioning has finished or when the app was closed mid-way.
+ */
+export interface Customisation {
+  id: string
+  name: string
+  /** The clone's directory, under ~/roster/customisations. */
+  path: string
+  /** The user's fork, which is `origin` in the clone, or null if none given. */
+  forkUrl: string | null
+  /** The `main` commit the copy was cloned from. Null until the clone exists. */
+  baseSha: string | null
+  /** The copy's own ROSTER_HOME, so its data never meets the official app's. */
+  home: string
+  /** The copy's renderer dev port. Null until one is chosen. */
+  devPort: number | null
+  status: 'provisioning' | 'ready' | 'failed'
+  /** Why the last provisioning attempt failed, or null. */
+  lastError: string | null
+  step: string | null
+  acknowledgedAt: number
+  createdAt: number
+}

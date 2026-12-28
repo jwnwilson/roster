@@ -45,6 +45,12 @@ export function installRosterApi(overrides: DeepPartial<RosterApi> = {}): Roster
       allowForSession: vi.fn().mockResolvedValue(undefined),
       onEvent: vi.fn().mockReturnValue(() => {}),
     },
+    customisations: {
+      list: vi.fn().mockResolvedValue([]),
+      create: vi.fn().mockResolvedValue(null),
+      retry: vi.fn().mockResolvedValue(null),
+      onChanged: vi.fn().mockReturnValue(() => {}),
+    },
     voice: {
       status: vi.fn().mockResolvedValue({ engine: 'transformers', available: true, model: { state: 'ready' } }),
       downloadModel: vi.fn().mockResolvedValue(null),

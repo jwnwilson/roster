@@ -1,5 +1,6 @@
 import type {
   Agent,
+  Customisation,
   McpServer,
   Plan,
   PlanComment,
@@ -138,6 +139,24 @@ export function aPlanComment(overrides: Partial<PlanComment> = {}): PlanComment 
     text: 'Use a nullable timestamp.',
     version: 1,
     createdAt: 1_700_000_000_000,
+    ...overrides,
+  }
+}
+
+export function aCopy(overrides: Partial<Customisation> = {}): Customisation {
+  return {
+    id: 'copy1',
+    name: 'my-roster',
+    path: '/home/u/roster/customisations/copy1',
+    forkUrl: null,
+    baseSha: 'cafe01',
+    home: '/home/u/roster/customisations/copy1/home',
+    devPort: 5180,
+    status: 'ready',
+    lastError: null,
+    step: null,
+    acknowledgedAt: 1,
+    createdAt: 1,
     ...overrides,
   }
 }

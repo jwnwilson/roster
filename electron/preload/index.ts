@@ -9,7 +9,7 @@ import {
   type ProjectNotesPayload,
   type TaskEventPayload,
 } from '../../shared/ipc'
-import type { Agent, UpdateState } from '../../shared/types'
+import type { Agent, Customisation, UpdateState } from '../../shared/types'
 import type { PermissionKind } from '../../shared/permissions'
 
 /** Subscribes to a broadcast channel and returns its unsubscribe. */
@@ -135,6 +135,13 @@ const api: RosterApi = {
     importTask: (input) => ipcRenderer.invoke(CHANNELS.notionImportTask, input),
     statusMap: () => ipcRenderer.invoke(CHANNELS.notionStatusMap),
     saveStatusMap: (map) => ipcRenderer.invoke(CHANNELS.notionSaveStatusMap, map),
+  },
+
+  customisations: {
+    list: () => ipcRenderer.invoke(CHANNELS.customisationsList),
+    create: (input) => ipcRenderer.invoke(CHANNELS.customisationsCreate, input),
+    retry: (id) => ipcRenderer.invoke(CHANNELS.customisationsRetry, id),
+    onChanged: (listener) => subscribe<Customisation[]>(CHANNELS.customisationsChanged, listener),
   },
 
   projects: {

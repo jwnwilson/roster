@@ -56,6 +56,10 @@ import { AgentStore } from '../store/agents'
 import { McpStore, withServer } from '../store/mcp'
 import { ProjectStore } from '../store/projects'
 import { ProjectRepoStore } from '../store/projectRepos'
+import { CustomisationStore } from '../store/customisations'
+import { CustomiseService } from '../customise/service'
+import { realProvisionDeps } from '../customise/exec'
+import type { NewCustomisationInput } from '../../../shared/customise'
 import { SessionStore } from '../store/sessions'
 import { TaskStore } from '../store/tasks'
 import { PlanStore } from '../store/plans'
@@ -71,7 +75,7 @@ import { SkillStore } from '../store/skills'
 import { ProjectNotesStore } from '../store/projectNotes'
 import { UsageStore } from '../store/usage'
 import { Updater, shouldCheckForUpdatesOnLaunch } from '../update/updater'
-import { databasePath, mcpConfigPath } from '../store/paths'
+import { databasePath, mcpConfigPath, rosterHome } from '../store/paths'
 import { seedIfEmpty } from '../store/seed'
 import { bundledSkillsSource, installBundledSkills } from '../store/bundledSkills'
 import { seedBoardIfEmpty } from '../store/seedBoard'
@@ -95,6 +99,7 @@ let db: Db | null = null
 let sessionStore: SessionStore | null = null
 let usageStore: UsageStore | null = null
 let projectStore: ProjectStore | null = null
+let customiseService: CustomiseService | null = null
 let projectRepoStore: ProjectRepoStore | null = null
 let taskStore: TaskStore | null = null
 let manager: SessionManager | null = null
@@ -201,6 +206,11 @@ function requireMentions(): TaskMentions {
   return mentions
 }
 
+function requireCustomise(): CustomiseService {
+  if (!customiseService) throw new Error('customise service is not initialised')
+  return customiseService
+}
+
 function requireProjects(): ProjectStore {
   if (!projectStore) throw new Error('project store is not initialised')
   return projectStore
@@ -302,6 +312,15 @@ export async function initStores(): Promise<void> {
   usageStore = new UsageStore(db)
   usageStore.backfillCodex(agentStore.findAll())
   projectStore = new ProjectStore(db)
+  // A copy still provisioning when the app last closed is marked failed, so
+  // the user can retry it rather than see it spin forever.
+  customiseService = new CustomiseService({
+    store: new CustomisationStore(db),
+    root: join(rosterHome(), 'customisations'),
+    deps: realProvisionDeps,
+    emit: (copies) => broadcast(CHANNELS.customisationsChanged, copies),
+  })
+  customiseService.recoverInterrupted()
   projectRepoStore = new ProjectRepoStore(db)
   // Agent ids resolve to display names through the agent store, since agents
   // live in agent.toml rather than in this database.
@@ -683,6 +702,11 @@ export function registerIpc(): void {
     return requireNotionSettings().statusMap()
   })
 
+  ipcMain.handle(CHANNELS.customisationsList, () => requireCustomise().list())
+  ipcMain.handle(CHANNELS.customisationsCreate, (_e, input: NewCustomisationInput) =>
+    requireCustomise().create(input),
+  )
+  ipcMain.handle(CHANNELS.customisationsRetry, (_e, id: string) => requireCustomise().retry(id))
   ipcMain.handle(CHANNELS.projectsList, () => requireProjects().findAll())
   // A default agent has to be a real one: the sweep would otherwise open
   // sessions for an id no agent answers to.

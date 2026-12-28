@@ -39,6 +39,8 @@ const NAV: NavItem[] = [
   { key: 'mcp', label: 'MCP servers' },
   { key: 'tasks', label: 'Projects' },
   { key: 'spend', label: 'Spend', dot: 'var(--color-amber)' },
+  // Copies of Roster the user can change. Below Spend, as plan 1f098a sets out.
+  { key: 'customise', label: 'Customise' },
   // Put-away sessions. Not a screen of the roster, but a place to look for one
   // that was taken out of its agent's list.
   { key: 'archived', label: 'Archived' },
@@ -55,6 +57,7 @@ export function Sidebar() {
   const skills = useRoster((s) => s.skills)
   const mcpServers = useRoster((s) => s.mcpServers)
   const tasks = useRoster((s) => s.tasks)
+  const customisations = useRoster((s) => s.customisations)
   const agents = useRoster(useShallow(selectSidebarAgents))
   const totals = useRoster(useShallow(selectRosterTotals))
   const appVersion = useRoster((s) => s.appVersion)
@@ -65,6 +68,7 @@ export function Sidebar() {
     mcp: String(mcpServers.length),
     tasks: String(tasks.length),
     spend: formatUsageCost(totals.costUsd, totals.hasEstimatedCost, totals.hasUnavailableCost),
+    customise: String(customisations.length),
   }
 
   return (
