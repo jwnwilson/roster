@@ -59,10 +59,17 @@ spec:
             - name: ROSTER_ALLOWED_EMAILS
               value: {{ join "," .Values.auth.allowedEmails | quote }}
             {{- end }}
-          envFrom:
-            - secretRef:
-                name: {{ .Values.agentKeys.existingSecret }}
-                optional: true
+            # Only the variables named in agentKeys.variables are injected, one key each.
+            {{- range .Values.agentKeys.variables }}
+            {{- if . }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.agentKeys.existingSecret }}
+                  key: {{ . }}
+                  optional: true
+            {{- end }}
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /api/version

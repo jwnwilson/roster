@@ -39,7 +39,7 @@ auth:
 # The keys the agent CLIs read. Create the Secret yourself; each key is optional.
 agentKeys:
   existingSecret: roster-agent-keys
-  # Names of the variables the Secret supplies, injected as env from it.
+  # Each name here is injected from the same-named key in the Secret, and only these.
   variables:
     - ANTHROPIC_API_KEY
     - OPENAI_API_KEY
