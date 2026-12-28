@@ -2,6 +2,13 @@ import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { parseDevPort } from './shared/devPort'
+
+/**
+ * ROSTER_DEV_PORT is set only when a second Roster runs beside the official
+ * app. Unset, the renderer keeps Vite's default port exactly as before.
+ */
+const devPortSetting = process.env['ROSTER_DEV_PORT']
 
 export default defineConfig({
   main: {
@@ -42,6 +49,9 @@ export default defineConfig({
      * was holding. Build output and coverage churn for the same no reason.
      */
     server: {
+      // strictPort when set: a run that asked for a port fails loudly instead of
+      // quietly moving to one nothing else knows about.
+      ...(devPortSetting ? { port: parseDevPort(devPortSetting), strictPort: true } : {}),
       watch: {
         ignored: [
           '**/.claude/**',

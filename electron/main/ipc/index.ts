@@ -83,6 +83,7 @@ export async function initStores(): Promise<void> {
     arch: process.arch,
     downloadDir: desktopAppInfo.downloadsDir(),
     fetch: globalThis.fetch,
+    disabled: process.env['ROSTER_CUSTOMISED'] === '1',
     ...(releaseUrl ? { releaseUrl } : {}),
   })
   updater.subscribe((state) => desktopEvents.broadcast(CHANNELS.updateStatus, state))
@@ -98,7 +99,7 @@ export async function initStores(): Promise<void> {
  * local packaged development launched through Launch Services.
  */
 export function checkForUpdatesOnLaunch(): void {
-  if (!shouldCheckForUpdatesOnLaunch(desktopAppInfo.isPackaged(), process.env['ROSTER_UPDATE_CHECK'])) return
+  if (!shouldCheckForUpdatesOnLaunch(desktopAppInfo.isPackaged(), process.env['ROSTER_UPDATE_CHECK'], process.env['ROSTER_CUSTOMISED'])) return
   void updater?.check({ silent: true })
 }
 
