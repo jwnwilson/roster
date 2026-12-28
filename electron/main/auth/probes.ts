@@ -4,6 +4,7 @@ import { sep } from 'node:path'
 import { promisify } from 'node:util'
 import type { RunnerStatus } from '../../../shared/types'
 import { builtinRunnerIds, detectRunner, type DetectDeps } from './detect'
+import { hasStoredClaudeToken } from './claudeToken'
 
 const run = promisify(execFile)
 
@@ -65,17 +66,7 @@ const realDeps: DetectDeps = {
     }
   },
 
-  async keychainHas(service) {
-    if (process.platform !== 'darwin') return false
-    try {
-      await run('security', ['find-generic-password', '-s', service, '-w'], {
-        timeout: PROBE_TIMEOUT_MS,
-      })
-      return true
-    } catch {
-      return false
-    }
-  },
+  claudeTokenStored: hasStoredClaudeToken,
 
   env: process.env,
 }

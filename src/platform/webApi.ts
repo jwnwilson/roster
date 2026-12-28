@@ -331,6 +331,11 @@ export function createWebApi(options: WebApiOptions): RosterApi {
       approve: (planId) => rpc(CHANNELS.plansApprove, planId),
       onEvent: (listener) => events.subscribe(CHANNELS.plansEvent, listener as (payload: unknown) => void),
     },
+    claudeToken: {
+      status: () => rpc(CHANNELS.claudeTokenStatus),
+      save: (token) => rpc(CHANNELS.claudeTokenSave, token),
+      clear: () => rpc(CHANNELS.claudeTokenClear),
+    },
     setup: {
       state: () => rpc(CHANNELS.setupState),
       dismiss: () => rpc(CHANNELS.setupDismiss),

@@ -11,7 +11,8 @@ export interface DetectDeps {
   which(command: string): Promise<string | null>
   version(command: string): Promise<string | null>
   readFile(path: string): Promise<string | null>
-  keychainHas(service: string): Promise<boolean>
+  /** Whether Roster holds a Claude token from `claude setup-token`. */
+  claudeTokenStored(): Promise<boolean>
   env: Record<string, string | undefined>
 }
 
@@ -23,19 +24,18 @@ interface RunnerSpec {
   resolveAuth(deps: DetectDeps): Promise<AuthKind>
 }
 
-const CLAUDE_KEYCHAIN_SERVICE = 'Claude Code-credentials'
 const MINIMUM_CODEX_PERMISSION_PROFILE_VERSION = '0.138.0'
 
 const SPECS: Record<string, RunnerSpec> = {
   claude: {
     command: 'claude',
     provider: 'Anthropic',
-    loginHint: 'run `claude auth login`',
+    loginHint: 'run `claude setup-token` and paste the token into Roster',
     apiKeyEnv: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
     async resolveAuth(deps) {
-      // macOS keeps the subscription token in the keychain; other platforms
-      // fall back to a credentials file in the Claude home.
-      if (await deps.keychainHas(CLAUDE_KEYCHAIN_SERVICE)) return 'subscription'
+      // Roster's own token, saved from `claude setup-token`. Roster never reads
+      // the CLI's Keychain item, which would prompt for the admin password.
+      if (await deps.claudeTokenStored()) return 'subscription'
       const file = await deps.readFile(join(homedir(), '.claude', '.credentials.json'))
       return file !== null ? 'subscription' : 'none'
     },
