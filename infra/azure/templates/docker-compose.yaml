@@ -1,0 +1,55 @@
+# Stack for one harness VM. Values come from /srv/harness/.env.
+# Only Caddy is published. Agent Canvas and oauth2-proxy are reachable only on
+# the compose network, so the Auth0 check cannot be skipped.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - oauth2-proxy
+      - agent-canvas
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    restart: unless-stopped
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: https://${AUTH0_DOMAIN}/
+      OAUTH2_PROXY_OIDC_EMAIL_CLAIM: email
+      OAUTH2_PROXY_CLIENT_ID: ${AUTH0_CLIENT_ID}
+      OAUTH2_PROXY_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET}
+      OAUTH2_PROXY_COOKIE_SECRET: ${COOKIE_SECRET}
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_REDIRECT_URL: https://${PUBLIC_HOST}/oauth2/callback
+      OAUTH2_PROXY_UPSTREAMS: static://202
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_AUTHENTICATED_EMAILS_FILE: /etc/oauth2-proxy/emails.txt
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+    volumes:
+      - ./emails.txt:/etc/oauth2-proxy/emails.txt:ro
+
+  agent-canvas:
+    image: ${CANVAS_IMAGE}
+    restart: unless-stopped
+    # Option 2 from the upstream README: one Docker sandbox, no host Docker
+    # socket. Mounting /var/run/docker.sock would give the agent root on the VM,
+    # so the multi-sandbox mode (Option 3) is a deliberate follow-up.
+    environment:
+      AGENT_CANVAS_ALLOW_LAN_SESSION_KEY: "true"
+    volumes:
+      - ${DATA_DIR}/canvas:/home/openhands/.openhands
+      - ${DATA_DIR}/projects:/projects
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,18 @@
+{$PUBLIC_HOST} {
+	# Every request goes through oauth2-proxy first. 401 sends the user to Auth0.
+	forward_auth oauth2-proxy:4180 {
+		uri /oauth2/auth
+		header_up X-Real-IP {remote_host}
+
+		@unauthorized status 401
+		handle_response @unauthorized {
+			redirect /oauth2/start?rd={scheme}://{host}{uri}
+		}
+	}
+
+	handle /oauth2/* {
+		reverse_proxy oauth2-proxy:4180
+	}
+
+	reverse_proxy agent-canvas:8000
+}

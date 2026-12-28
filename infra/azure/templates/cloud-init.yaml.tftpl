@@ -1,0 +1,53 @@
+#cloud-config
+# Rendered by Terraform. Secrets here are readable by anyone who can read this
+# VM's custom data (Azure portal/CLI readers on the subscription). Move them to
+# Key Vault before this is shared with anyone else.
+write_files:
+  - path: /srv/harness/docker-compose.yml
+    permissions: "0644"
+    content: |
+      ${indent(6, compose_yaml)}
+  - path: /srv/harness/Caddyfile
+    permissions: "0644"
+    content: |
+      ${indent(6, caddyfile)}
+  - path: /srv/harness/emails.txt
+    permissions: "0644"
+    content: |
+      ${indent(6, allowed_emails)}
+  - path: /srv/harness/.env
+    permissions: "0600"
+    content: |
+      PUBLIC_HOST=${public_host}
+      CANVAS_IMAGE=${canvas_image}
+      DATA_DIR=/srv/harness-data
+      AUTH0_DOMAIN=${auth0_domain}
+      AUTH0_CLIENT_ID=${auth0_client_id}
+      AUTH0_CLIENT_SECRET=${auth0_client_secret}
+      COOKIE_SECRET=${cookie_secret}
+  - path: /usr/local/bin/harness-bootstrap.sh
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      # Mounts the data disk, installs Docker and starts the compose stack.
+      # Safe to re-run.
+      set -euo pipefail
+      DISK=/dev/disk/azure/scsi1/lun0
+      MOUNT=/srv/harness-data
+      if ! blkid "$DISK" >/dev/null 2>&1; then
+        mkfs.ext4 -F "$DISK"
+      fi
+      mkdir -p "$MOUNT"
+      grep -q " $MOUNT " /etc/fstab || echo "$DISK $MOUNT ext4 defaults,nofail 0 2" >> /etc/fstab
+      mount -a
+      # Agent Canvas runs as uid 10001 inside its container (upstream README).
+      mkdir -p "$MOUNT/canvas" "$MOUNT/projects"
+      chown -R 10001:10001 "$MOUNT/canvas" "$MOUNT/projects"
+      if ! command -v docker >/dev/null 2>&1; then
+        curl -fsSL https://get.docker.com | sh
+      fi
+      systemctl enable --now docker
+      cd /srv/harness
+      docker compose up -d
+runcmd:
+  - [ /usr/local/bin/harness-bootstrap.sh ]

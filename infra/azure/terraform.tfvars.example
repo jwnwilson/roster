@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Never commit real values.
+vm_name           = "harness-test"
+location          = "uksouth"
+owner_ip_cidr     = "203.0.113.7/32"        # your public IP; check with: curl -4 ifconfig.me
+ssh_public_key    = "ssh-ed25519 AAAA... you@laptop"
+vm_size           = "Standard_B2s"
+shutdown_time     = "2000"
+shutdown_timezone = "GMT Standard Time"
+budget_amount     = 30
+budget_start_date = "2026-10-01T00:00:00Z"  # first day of a month, not in the past
+budget_alert_emails = ["you@example.com"]
+allowed_emails      = ["you@example.com"]
+
+# Auth0 values come from the tenant owner. Prefer TF_VAR_auth0_client_secret
+# in the environment over writing the secret into this file.
+auth0_domain        = "your-tenant.eu.auth0.com"
+auth0_client_id     = "REPLACE_ME"
+# auth0_client_secret = set via TF_VAR_auth0_client_secret
