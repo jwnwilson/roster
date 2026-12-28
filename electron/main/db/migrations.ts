@@ -622,4 +622,23 @@ export const MIGRATIONS: readonly string[] = [
      SET message = 'Progress check on your active tasks. For each task listed below, make progress if you can: continue the work. If you are blocked on something only the user can do, such as a review that needs their sign-off, a choice only they can make, or testing the app, call the request_user_decision tool with a clear question and the options. Do not wait silently and do not just note the block in a comment. Do not approve or merge anything in review.'
    WHERE id = 'default-progress-sweep' AND target = 'agents_with_active_tasks';
   `,
+  // 31 — customised copies of Roster (plan 1f098a). A copy is a clone of
+  // main in its own directory, with its own ROSTER_HOME and dev port. The
+  // official app never reads this table to decide anything about itself.
+  `
+  CREATE TABLE customisations (
+    id              TEXT PRIMARY KEY,
+    name            TEXT NOT NULL,
+    path            TEXT NOT NULL,
+    fork_remote     TEXT,
+    base_sha        TEXT,
+    roster_home     TEXT NOT NULL,
+    dev_port        INTEGER,
+    status          TEXT NOT NULL
+      CHECK (status IN ('provisioning', 'ready', 'failed')),
+    last_error      TEXT,
+    acknowledged_at INTEGER NOT NULL,
+    created_at      INTEGER NOT NULL
+  );
+  `,
 ]

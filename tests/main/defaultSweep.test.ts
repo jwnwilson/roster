@@ -91,8 +91,9 @@ describe('the default sweep asks the user through request_user_decision', () => 
   test('a database upgrading to this version updates its default sweep to ask for input', () => {
     db = new Database(':memory:')
     // Everything up to the version before this change: the default sweep is
-    // created at its old wording.
-    const BEFORE = MIGRATIONS.length - 2
+    // created at its old wording. Found by content, so later migrations do
+    // not move it.
+    const BEFORE = MIGRATIONS.findIndex((sql) => sql.includes('request_user_decision'))
     for (const sql of MIGRATIONS.slice(0, BEFORE)) db.exec(sql)
     db.pragma(`user_version = ${BEFORE}`)
     const messageOf = () =>
