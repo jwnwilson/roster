@@ -163,7 +163,7 @@ function NewCopyForm({ onCreated }: NewCopyFormProps) {
           Create copy
         </button>
         {error ? (
-          <span role="alert" className="text-md text-red">
+          <span role="alert" className="text-md text-error">
             {error}
           </span>
         ) : null}
@@ -205,7 +205,7 @@ function CopyRow({ copy }: CopyRowProps) {
       <Detail label="Folder">{copy.path}</Detail>
 
       {copy.status === 'failed' && copy.lastError ? (
-        <p className="m-0 whitespace-pre-wrap font-mono text-sm text-red">{copy.lastError}</p>
+        <p className="m-0 whitespace-pre-wrap font-mono text-sm text-error">{copy.lastError}</p>
       ) : null}
 
       {copy.status === 'failed' ? (
@@ -218,7 +218,7 @@ function CopyRow({ copy }: CopyRowProps) {
             Try again
           </button>
           {error ? (
-            <span role="alert" className="text-md text-red">
+            <span role="alert" className="text-md text-error">
               {error}
             </span>
           ) : null}
@@ -236,8 +236,8 @@ function StatusLabel({ copy }: { copy: Customisation }) {
       </span>
     )
   }
-  if (copy.status === 'failed') return <span className="text-sm text-red">Failed</span>
-  return <span className="text-sm text-green">Ready</span>
+  if (copy.status === 'failed') return <span className="text-sm text-error">Failed</span>
+  return <span className="text-sm text-done">Ready</span>
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
