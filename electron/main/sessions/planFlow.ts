@@ -1,8 +1,8 @@
 import type { Plan } from '../../../shared/types'
 import { EXIT_PLAN_MODE } from '../../../shared/plans'
-import type { PlanStore } from '../store/plans'
+import type { PlanStore } from '../core/store/plans'
 import type { SessionManager } from './manager'
-import { isGitRepository } from './repo'
+import { isGitRepository } from '../core/sessions/repo'
 import {
   APPROVED_REASON,
   branchFor,

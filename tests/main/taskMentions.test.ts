@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
-import { SessionStore } from '@main/store/sessions'
-import { ProjectStore } from '@main/store/projects'
-import { TaskStore } from '@main/store/tasks'
+import { openDatabase, type Db } from '@main/core/db'
+import { SessionStore } from '@main/core/store/sessions'
+import { ProjectStore } from '@main/core/store/projects'
+import { TaskStore } from '@main/core/store/tasks'
 import { TaskMentions, briefFor } from '@main/sessions/mentions'
 import type { Agent, TaskSessionLink } from '@shared/types'
 

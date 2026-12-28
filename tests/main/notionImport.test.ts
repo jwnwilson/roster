@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
-import { TaskStore } from '@main/store/tasks'
-import { NotionSettingsStore } from '@main/store/notionSettings'
-import { importNotionTask } from '@main/notion/importTask'
-import type { NotionPageInfo, NotionPages } from '@main/notion/pages'
+import { openDatabase, type Db } from '@main/core/db'
+import { TaskStore } from '@main/core/store/tasks'
+import { NotionSettingsStore } from '@main/core/store/notionSettings'
+import { importNotionTask } from '@main/core/notion/importTask'
+import type { NotionPageInfo, NotionPages } from '@main/core/notion/pages'
 
 const PAGE_ID = '1f8d872b594c80a4b2f400370af2b13f'
 const PAGE_URL = `https://www.notion.so/Ship-the-thing-${PAGE_ID}`

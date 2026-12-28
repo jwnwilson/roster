@@ -1,6 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { NotionMcpTools } from './mcpClient'
-import type { NotionPageInfo, NotionPages } from './pages'
+import type { NotionPageInfo, NotionPages } from '../core/notion/pages'
 
 /**
  * The hosted Notion MCP tools, as the three page operations Roster needs.

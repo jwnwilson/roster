@@ -25,11 +25,11 @@ vi.mock('@main/runners/registry', () => ({
   isBuiltinRunner: () => true,
 }))
 
-const { openDatabase } = await import('@main/db')
-const { SessionStore } = await import('@main/store/sessions')
-const { UsageStore } = await import('@main/store/usage')
-const { TaskStore } = await import('@main/store/tasks')
-const { ScheduleStore } = await import('@main/store/schedules')
+const { openDatabase } = await import('@main/core/db')
+const { SessionStore } = await import('@main/core/store/sessions')
+const { UsageStore } = await import('@main/core/store/usage')
+const { TaskStore } = await import('@main/core/store/tasks')
+const { ScheduleStore } = await import('@main/core/store/schedules')
 const { SessionManager } = await import('@main/sessions/manager')
 const { Scheduler } = await import('@main/sessions/scheduler')
 const { builtinToolDefinitions } = await import('@main/runners/toolDefinitions')

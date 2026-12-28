@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import type { Plan, PlanComment } from '../../../shared/types'
-import { worktreesDir } from '../store/paths'
+import { worktreesDir } from '../core/store/paths'
 
 /**
  * The prompts Roster sends on a plan's behalf, and the names the work lands

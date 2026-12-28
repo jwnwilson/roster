@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import { NotionMcpAuth } from '@main/notion/mcpAuth'
 import type { SecretBox } from '@main/notion/secretBox'
 
@@ -43,6 +43,24 @@ describe('hosted Notion MCP OAuth credentials', () => {
 
   test('always reports a redirect so the SDK never treats sign-in as non-interactive', () => {
     expect(subject().redirectUrl).toMatch(/^http:\/\/127\.0\.0\.1/)
+  })
+
+  test('builds the idle redirect from the base the host serves Notion back to', () => {
+    db = openDatabase(':memory:')
+    expect(new NotionMcpAuth(db, box, 'https://roster.example.com').redirectUrl).toBe(
+      'https://roster.example.com/notion/mcp-oauth',
+    )
+  })
+
+  test('keeps a path prefix in the base and tolerates a trailing slash', () => {
+    db = openDatabase(':memory:')
+    expect(new NotionMcpAuth(db, box, 'https://host.example/roster/').redirectUrl).toBe(
+      'https://host.example/roster/notion/mcp-oauth',
+    )
+  })
+
+  test('desktop keeps the loopback base when none is given', () => {
+    expect(subject().redirectUrl).toBe('http://127.0.0.1/notion/mcp-oauth')
   })
 
   test('forces re-registration when the stored client was registered for another redirect', () => {

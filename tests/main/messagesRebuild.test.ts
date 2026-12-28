@@ -1,8 +1,8 @@
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, test } from 'vitest'
-import { MIGRATIONS } from '@main/db/migrations'
-import { migrate } from '@main/db'
-import { SessionStore } from '@main/store/sessions'
+import { MIGRATIONS } from '@main/core/db/migrations'
+import { migrate } from '@main/core/db'
+import { SessionStore } from '@main/core/store/sessions'
 
 /**
  * The schedule migrations, applied to a database that already holds messages.
@@ -30,7 +30,10 @@ describe('schedule migrations on an existing database', () => {
     db.pragma(`user_version = ${SCHEDULE_MIGRATIONS_START}`)
 
     const sessions = new SessionStore(db)
-    const session = sessions.create({ agentId: 'dev', title: 'before', origin: 'you' })
+    // The session as this schema stored it. The store now also writes the owner
+    // column, which a later migration adds, so the row is written directly.
+    db.prepare("INSERT INTO sessions (id, agent_id, title, origin, status, created_at) VALUES ('before-session', 'dev', 'before', 'you', 'idle', ?)").run(Date.now())
+    const session = { id: 'before-session' }
     for (const text of ['first', 'second', 'third']) {
       sessions.append({
         sessionId: session.id,

@@ -74,7 +74,12 @@ export async function listenForOAuthCallback(options: OAuthCallbackOptions): Pro
   return { redirectUrl, done, close: () => finish() }
 }
 
-async function answer(
+/**
+ * Completes one redirect and writes the page the browser tab shows. Resolves
+ * the error, if any, so the caller can settle the attempt. Shared with the
+ * browser server, which receives the same redirect on its own origin.
+ */
+export async function answer(
   request: IncomingMessage,
   response: ServerResponse,
   handle: OAuthCallbackOptions['handle'],

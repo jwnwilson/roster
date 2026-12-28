@@ -7,7 +7,7 @@ import {
 } from '@main/runners/scheduleTools'
 import { builtinToolDefinitions } from '@main/runners/toolDefinitions'
 import { SCHEDULE_SERVER } from '@shared/mcp'
-import type { Schedule } from '@main/store/schedules'
+import type { Schedule } from '@main/core/store/schedules'
 
 /** The schedule tools an agent sees, and the timing rules behind schedule_message. */
 

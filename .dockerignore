@@ -1,0 +1,13 @@
+.git
+.claude
+.playwright-mcp
+node_modules
+out
+release
+coverage
+build
+site
+docs
+packaging
+*.log
+*.tsbuildinfo

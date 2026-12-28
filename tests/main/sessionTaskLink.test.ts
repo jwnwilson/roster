@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
-import { SessionStore } from '@main/store/sessions'
-import { TaskStore } from '@main/store/tasks'
+import { openDatabase, type Db } from '@main/core/db'
+import { SessionStore } from '@main/core/store/sessions'
+import { TaskStore } from '@main/core/store/tasks'
 
 /**
  * A session's task link, at the store.

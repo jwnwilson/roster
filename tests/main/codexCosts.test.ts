@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CODEX_RATE_TABLE_VERSION, estimateCodexCost } from '@main/costs/codex'
+import { CODEX_RATE_TABLE_VERSION, estimateCodexCost } from '@main/core/costs/codex'
 
 describe('Codex API-equivalent estimates', () => {
   test('prices the default Codex fallback model at its current API-equivalent rates', () => {

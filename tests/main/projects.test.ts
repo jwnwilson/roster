@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
-import { ProjectStore } from '@main/store/projects'
-import { TaskStore } from '@main/store/tasks'
-import { SessionStore } from '@main/store/sessions'
+import { openDatabase, type Db } from '@main/core/db'
+import { ProjectStore } from '@main/core/store/projects'
+import { TaskStore } from '@main/core/store/tasks'
+import { SessionStore } from '@main/core/store/sessions'
 
 let db: Db
 let projects: ProjectStore

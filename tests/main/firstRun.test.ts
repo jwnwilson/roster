@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import type { RunnerStatus } from '@shared/types'
-import { AgentStore } from '@main/store/agents'
-import { defaultAgentsFor, TECH_LEAD } from '@main/store/defaultAgents'
-import { dismissSetup, markPermissionsReviewed, prepareFirstRun } from '@main/store/firstRun'
-import { readSetupRecord } from '@main/store/setupState'
-import { setupStatePath } from '@main/store/paths'
+import { AgentStore } from '@main/core/store/agents'
+import { defaultAgentsFor, TECH_LEAD } from '@main/core/store/defaultAgents'
+import { dismissSetup, markPermissionsReviewed, prepareFirstRun } from '@main/core/store/firstRun'
+import { readSetupRecord } from '@main/core/store/setupState'
+import { setupStatePath } from '@main/core/store/paths'
 
 let home: string
 

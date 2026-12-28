@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import type { RunnerStatus } from '@shared/types'
-import { AgentStore, withCwdLine } from '@main/store/agents'
-import { agentTomlPath } from '@main/store/paths'
+import { AgentStore, withCwdLine } from '@main/core/store/agents'
+import { agentTomlPath } from '@main/core/store/paths'
 
 let home: string
 

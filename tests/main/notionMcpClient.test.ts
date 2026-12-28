@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
+import { openDatabase, type Db } from '@main/core/db'
 import type { SecretBox } from '@main/notion/secretBox'
 import type { OAuthCallbackListener, OAuthCallbackOptions } from '@main/notion/loopbackCallback'
 import { NotionMcpAuth } from '@main/notion/mcpAuth'

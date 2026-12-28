@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { ProjectNotesStore } from '@main/store/projectNotes'
+import { ProjectNotesStore } from '@main/core/store/projectNotes'
 import { buildMemoryTools, MEMORY_TOOL_NAMES, type MemoryTools } from '@main/runners/memoryTools'
 
 /**

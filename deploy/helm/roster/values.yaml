@@ -1,0 +1,66 @@
+# Roster. One replica: the roster lives in one SQLite file on one volume.
+
+# Names of docker-registry Secrets the pods pull with. The image stays private
+# on ghcr.io; create the Secret (e.g. ghcr-pull) yourself before install.
+imagePullSecrets: []
+
+image:
+  # Build with `docker buildx build --platform linux/arm64,linux/amd64 --push`
+  # so the tag is a multi-arch manifest; k3s on a Raspberry Pi class box pulls arm64.
+  repository: ghcr.io/jwnwilson/roster
+  tag: "0.1.116"
+  pullPolicy: IfNotPresent
+
+# The public origin the browser uses. Sign-in redirects back to it, so it must be
+# the https name the ingress serves.
+publicUrl: "https://roster.example.com"
+
+ingress:
+  enabled: true
+  className: traefik        # k3s ships Traefik
+  host: roster.example.com  # the own domain pointed at the home connection
+  tls:
+    secretName: roster-tls  # cert-manager writes this secret
+  certManager:
+    clusterIssuer: letsencrypt-prod
+
+# Sign-in is an Auth0 tenant, with an allow-list of email addresses. Open
+# sign-up is not offered: a deployment with auth on must list the people allowed in.
+auth:
+  enabled: true
+  domain: "tenant.eu.auth0.com"
+  clientId: ""
+  # A Secret you create, holding the client secret under the key below.
+  clientSecret:
+    existingSecret: roster-auth0
+    key: client-secret
+  allowedEmails: []
+
+# The keys the agent CLIs read. Create the Secret yourself; each key is optional.
+agentKeys:
+  existingSecret: roster-agent-keys
+  # Each name here is injected from the same-named key in the Secret, and only these.
+  variables:
+    - ANTHROPIC_API_KEY
+    - OPENAI_API_KEY
+    - GEMINI_API_KEY
+
+# Seals Notion credentials at rest. A Secret you create, holding a 32-byte key file.
+sealingKey:
+  existingSecret: roster-sealing-key
+  key: key
+
+persistence:
+  enabled: true
+  storageClass: ""          # k3s default local-path when blank
+  size: 10Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+service:
+  port: 7878

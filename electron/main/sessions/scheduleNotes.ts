@@ -1,5 +1,5 @@
 import type { ScheduleEvent } from '../../../shared/types'
-import type { Schedule } from '../store/schedules'
+import type { Schedule } from '../core/store/schedules'
 
 /**
  * What a scheduled message writes into a session's transcript.

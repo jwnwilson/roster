@@ -17,5 +17,5 @@
     "composite": true,
     "paths": { "@main/*": ["./electron/main/*"], "@shared/*": ["./shared/*"] }
   },
-  "include": ["electron/**/*.ts", "shared/**/*.ts", "tests/main/**/*.ts", "electron.vite.config.ts"]
+  "include": ["electron/**/*.ts", "shared/**/*.ts", "src/platform/webApi.ts", "tests/main/**/*.ts", "electron.vite.config.ts"]
 }

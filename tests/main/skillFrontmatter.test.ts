@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { hasFrontmatter, withFrontmatter } from '@main/store/skillFrontmatter'
+import { hasFrontmatter, withFrontmatter } from '@main/core/store/skillFrontmatter'
 
 describe('hasFrontmatter', () => {
   test('recognises a file that already opens with a block', () => {

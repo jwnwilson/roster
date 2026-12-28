@@ -1,0 +1,122 @@
+{{- include "roster.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "roster.name" . }}
+  labels:
+    {{- include "roster.labels" . | nindent 4 }}
+spec:
+  # One replica: the roster is one database on one volume, and that volume is ReadWriteOnce.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "roster.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "roster.selector" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range . }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: roster
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+          env:
+            - name: ROSTER_HOME
+              value: /data
+            - name: ROSTER_WEB_HOST
+              value: "0.0.0.0"
+            - name: ROSTER_WEB_PORT
+              value: {{ .Values.service.port | quote }}
+            - name: ROSTER_PUBLIC_URL
+              value: {{ .Values.publicUrl | quote }}
+            - name: ROSTER_SECRET_KEY_FILE
+              value: /run/secrets/sealing/key
+            {{- if .Values.auth.enabled }}
+            - name: ROSTER_AUTH0_DOMAIN
+              value: {{ .Values.auth.domain | quote }}
+            - name: ROSTER_AUTH0_CLIENT_ID
+              value: {{ .Values.auth.clientId | quote }}
+            - name: ROSTER_AUTH0_CLIENT_SECRET_FILE
+              value: /run/secrets/auth0/client-secret
+            - name: ROSTER_ALLOWED_EMAILS
+              value: {{ join "," .Values.auth.allowedEmails | quote }}
+            {{- end }}
+            # Only the variables named in agentKeys.variables are injected, one key each.
+            {{- range .Values.agentKeys.variables }}
+            {{- if . }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.agentKeys.existingSecret }}
+                  key: {{ . }}
+                  optional: true
+            {{- end }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /api/version
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/version
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: sealing
+              mountPath: /run/secrets/sealing
+              readOnly: true
+            {{- if .Values.auth.enabled }}
+            - name: auth0
+              mountPath: /run/secrets/auth0
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "roster.name" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: sealing
+          secret:
+            secretName: {{ .Values.sealingKey.existingSecret }}
+            items:
+              - key: {{ .Values.sealingKey.key }}
+                path: key
+        {{- if .Values.auth.enabled }}
+        - name: auth0
+          secret:
+            secretName: {{ .Values.auth.clientSecret.existingSecret }}
+            items:
+              - key: {{ .Values.auth.clientSecret.key }}
+                path: client-secret
+        {{- end }}

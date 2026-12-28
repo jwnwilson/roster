@@ -1,0 +1,31 @@
+Roster is deployed as {{ .Release.Name }}.
+
+Public address: {{ .Values.publicUrl }}
+
+{{- if .Values.auth.enabled }}
+
+Sign-in is on (Auth0 tenant {{ .Values.auth.domain }}). Only these addresses may sign in:
+{{- range .Values.auth.allowedEmails }}
+  - {{ . }}
+{{- end }}
+
+Register this redirect URL on the Auth0 application, exactly:
+  {{ .Values.publicUrl }}/auth/callback
+and this logout URL:
+  {{ .Values.publicUrl }}/
+{{- end }}
+
+Reaching it from outside your home network (home k3s box):
+
+  1. Point the domain's DNS A record at your home public IP.
+  2. On the router, forward TCP 443 (and 80, which cert-manager needs for the HTTP-01 challenge)
+     to the k3s node's LAN address. Use a DHCP reservation so the target does not move.
+  3. On the node's firewall, allow 80 and 443 from anywhere, and nothing else from the internet.
+     The service itself is ClusterIP; it is only reachable through the ingress.
+  4. You accept that this exposes the sign-in page to the internet. Keep the allow-list short
+     and watch the logs.
+
+Check the certificate with:
+  kubectl get certificate {{ .Values.ingress.tls.secretName }}
+
+Sessions are held in memory: a restart signs everyone out. Terminals are off while sign-in is on.

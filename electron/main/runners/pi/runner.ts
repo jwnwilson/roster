@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { ModelInfo, RunnerStatus } from '../../../../shared/types'
 import { isBrowserMcpTool } from '../../../../shared/mcp'
 import { planInstruction } from '../../sessions/planPrompt'
-import { rosterHome } from '../../store/paths'
+import { rosterHome } from '../../core/store/paths'
 import { describeCommand } from '../claude'
 import { decideAutoApprove, type ApprovalGrants } from '../approvalPolicy'
 import { parseQuestions } from '../questions'
@@ -90,11 +90,12 @@ export class PiRunner implements Runner {
   readonly id = 'pi'
 
   /**
-   * Opens a sign-in page in the user's browser. Electron's shell by default;
-   * replaced in tests.
+   * Opens a sign-in page in the user's browser. The shell sets it (the desktop
+   * app passes its shell's openExternal); until it does, the URL is logged so
+   * the person can open it by hand. The runner never imports Electron itself.
    */
   openUrl: (url: string) => void = (url) => {
-    void import('electron').then(({ shell }) => shell.openExternal(url)).catch(() => {})
+    console.warn(`[pi] no browser to open; open this sign-in page by hand: ${url}`)
   }
 
   private pending = new Map<string, PendingApproval>()

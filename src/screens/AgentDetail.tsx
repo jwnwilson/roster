@@ -16,6 +16,7 @@ import { PlanModal } from './PlanModal'
 import { messageFor } from '@/lib/errors'
 import { flowEdges, sessionsByTask } from '@/state/workflow'
 import { SectionLabel, Segmented, Select, StatusDot } from '@/components/primitives'
+import { platformCapabilities } from '@/platform/capabilities'
 import { TerminalPane } from '@/terminal/TerminalPane'
 import { ESTIMATE_EXPLANATION, formatUsageCost } from '@/state/format'
 import {
@@ -36,6 +37,11 @@ const MODES = [
   { value: 'chat' as const, label: 'Chat' },
   { value: 'terminal' as const, label: 'Terminal' },
 ]
+
+/** A terminal is a shell on the machine running Roster; a browser with sign-in on is not offered one. */
+function modesFor(): typeof MODES {
+  return platformCapabilities().terminals ? MODES : MODES.filter((mode) => mode.value !== 'terminal')
+}
 
 export function AgentDetail() {
   const agent = useRoster(selectCurrentAgent)
@@ -216,7 +222,7 @@ function AgentDetailBody({ agent }: { agent: Agent }) {
           <div className="ml-auto">
             <Segmented
               ariaLabel="Pane"
-              options={MODES}
+              options={modesFor()}
               value={mode}
               onChange={(value: PaneMode) => setMode(value)}
             />

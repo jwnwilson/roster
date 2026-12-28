@@ -1,3 +1,4 @@
+import { summarisePlan } from '../core/plans/summary'
 import { embeddedImageUrl } from '../../../shared/images'
 import { summariseQuestions } from './questions'
 import type { RunnerEvent } from './types'
@@ -208,12 +209,6 @@ export function summariseArgs(input: unknown): string {
  * nor one line. The row takes the heading; the plan itself is readable in the
  * expanded panel.
  */
-export function summarisePlan(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-
-  const first = value.split('\n').find((line) => line.trim() !== '')
-  return first === undefined ? null : first.trim()
-}
 
 /**
  * The whole call, when the summary is not already the whole story.

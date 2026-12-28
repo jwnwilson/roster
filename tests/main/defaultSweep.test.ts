@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, test } from 'vitest'
-import { MIGRATIONS } from '@main/db/migrations'
-import { migrate, openDatabase, type Db } from '@main/db'
+import { MIGRATIONS } from '@main/core/db/migrations'
+import { migrate, openDatabase, type Db } from '@main/core/db'
 
 /**
  * The progress sweep ships on by default: every install gets one, once.
@@ -13,6 +13,11 @@ import { migrate, openDatabase, type Db } from '@main/db'
 // The migration that creates the default sweep, found by its contents so later migrations do not move it.
 const SWEEP_MIGRATION = MIGRATIONS.findIndex(
   (sql) => sql.includes("'default-progress-sweep'") && sql.includes('INSERT INTO schedules'),
+)
+
+// The migration that rewrites the sweep to ask through request_user_decision, found by its contents.
+const REWORD_MIGRATION = MIGRATIONS.findIndex(
+  (sql) => sql.includes('request_user_decision') && sql.includes('UPDATE schedules'),
 )
 
 let db: Db | null = null
@@ -92,7 +97,7 @@ describe('the default sweep asks the user through request_user_decision', () => 
     db = new Database(':memory:')
     // Everything up to the version before this change: the default sweep is
     // created at its old wording.
-    const BEFORE = MIGRATIONS.length - 2
+    const BEFORE = REWORD_MIGRATION
     for (const sql of MIGRATIONS.slice(0, BEFORE)) db.exec(sql)
     db.pragma(`user_version = ${BEFORE}`)
     const messageOf = () =>

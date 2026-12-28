@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
-import { SessionStore } from '@main/store/sessions'
-import { TaskStore } from '@main/store/tasks'
-import { startStallSweeper, type StallSweepDeps } from '@main/desktop/stallSweep'
+import { openDatabase, type Db } from '@main/core/db'
+import { SessionStore } from '@main/core/store/sessions'
+import { TaskStore } from '@main/core/store/tasks'
+import { startStallSweeper, type StallSweepDeps } from '@main/host/stallSweep'
 import { NEEDS_INPUT_LABEL, NO_SESSION_LABEL, STALL_IDLE_MS } from '@main/core/stallSweep'
 import type { Agent } from '@shared/types'
 

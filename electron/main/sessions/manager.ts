@@ -23,21 +23,21 @@ import {
   TASKS_SERVER,
 } from '../../../shared/mcp'
 import { EXIT_PLAN_MODE, planFromToolInput } from '../../../shared/plans'
-import type { AgentStore } from '../store/agents'
-import type { McpStore } from '../store/mcp'
-import type { SessionStore } from '../store/sessions'
-import { enabledSkillsFor } from '../store/bundledSkills'
-import type { SkillStore } from '../store/skills'
-import type { UsageStore } from '../store/usage'
-import type { TaskStore } from '../store/tasks'
-import type { ProjectStore } from '../store/projects'
-import type { PlanStore } from '../store/plans'
-import type { ProjectNotesStore } from '../store/projectNotes'
+import type { AgentStore } from '../core/store/agents'
+import type { McpStore } from '../core/store/mcp'
+import type { SessionStore } from '../core/store/sessions'
+import { enabledSkillsFor } from '../core/store/bundledSkills'
+import type { SkillStore } from '../core/store/skills'
+import type { UsageStore } from '../core/store/usage'
+import type { TaskStore } from '../core/store/tasks'
+import type { ProjectStore } from '../core/store/projects'
+import type { PlanStore } from '../core/store/plans'
+import type { ProjectNotesStore } from '../core/store/projectNotes'
 import {
   MAX_ACTIVE_SCHEDULES_PER_AGENT,
   type ScheduleStore,
   type ScheduleTarget,
-} from '../store/schedules'
+} from '../core/store/schedules'
 import { getRunner } from '../runners/registry'
 import type {
   ApprovalDecision,
@@ -64,10 +64,10 @@ import { SUGGESTION_PROMPT, cleanSuggestion } from './suggestion'
 import { describeActivity, THINKING } from './activity'
 import { cancelledNote, scheduledNote, type ScheduleNote } from './scheduleNotes'
 import { resolveSessionProject } from './defaultProject'
-import { resolveWorkspace, samePath, type Workspace } from './workspace'
+import { resolveWorkspace, samePath, type Workspace } from '../core/sessions/workspace'
 import { buildProjectBrief } from './projectBrief'
-import type { ProjectRepoStore } from '../store/projectRepos'
-import { estimateCodexCost } from '../costs/codex'
+import type { ProjectRepoStore } from '../core/store/projectRepos'
+import { estimateCodexCost } from '../core/costs/codex'
 
 /** Per-turn choices the caller makes, rather than the agent's configuration. */
 export interface SendOptions {
@@ -329,14 +329,14 @@ export class SessionManager {
    * decides. See resolveSessionProject for what happens to a default that no
    * longer resolves.
    */
-  create(agentId: string, title = 'New session', projectId?: string | null): Session {
+  create(agentId: string, title = 'New session', projectId?: string | null, owner?: string | null): Session {
     const resolved = resolveSessionProject({
       ...(projectId !== undefined ? { explicit: projectId } : {}),
       agent: this.agents.findById(agentId),
       ...(this.board ? { projects: this.board.projects } : {}),
     })
 
-    return this.sessions.create({ agentId, title, origin: 'you', projectId: resolved })
+    return this.sessions.create({ agentId, title, origin: 'you', projectId: resolved, owner: owner ?? null })
   }
 
   /**

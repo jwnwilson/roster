@@ -14,6 +14,7 @@ import { formatUsageCost } from '@/state/format'
 import { selectRosterTotals } from '@/state/spend'
 import { ProjectFilter } from './ProjectFilter'
 import { UpdateRow } from './UpdateRow'
+import { platformCapabilities } from '@/platform/capabilities'
 import { ChevronIcon } from './icons'
 import { StatusDot } from './primitives'
 
@@ -132,7 +133,7 @@ export function Sidebar() {
         ))}
       </div>
 
-      <UpdateRow />
+      {platformCapabilities().updates ? <UpdateRow /> : null}
 
       <div className="flex flex-none items-center gap-[8px] border-t border-line p-[10px]">
         <span

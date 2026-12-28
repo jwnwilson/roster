@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseAgentToml, serializeAgentToml, AgentConfigError } from '@main/store/agentToml'
+import { parseAgentToml, serializeAgentToml, AgentConfigError } from '@main/core/store/agentToml'
 
 const VALID = `
 name = "Debugging Agent"
@@ -35,6 +35,13 @@ describe('parseAgentToml', () => {
     expect(cfg.skills).toEqual([])
     expect(cfg.mcpServers).toEqual([])
     expect(cfg.systemPrompt).toBe('')
+  })
+
+  test('loads an agent whose model is not chosen yet, which is what a fresh install with no provider writes', () => {
+    // Seeding writes `model = ""` until a provider is signed in. The runner's own default applies.
+    const cfg = parseAgentToml('x', 'name = "A"\nrunner = "pi"\nmodel = ""\ncwd = "/tmp"\n')
+
+    expect(cfg.model).toBe('')
   })
 
   test('rejects a config missing a required field', () => {

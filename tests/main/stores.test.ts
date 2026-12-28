@@ -2,14 +2,14 @@ import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { openDatabase, type Db } from '@main/db'
-import { McpStore } from '@main/store/mcp'
-import { SessionStore } from '@main/store/sessions'
-import { SkillStore } from '@main/store/skills'
-import { UsageStore } from '@main/store/usage'
-import { CODEX_RATE_TABLE_VERSION } from '@main/costs/codex'
-import { seedIfEmpty } from '@main/store/seed'
-import { ROSTER_PLUGIN_NAME, writeSkillPluginManifest } from '@main/store/skillPlugin'
+import { openDatabase, type Db } from '@main/core/db'
+import { McpStore } from '@main/core/store/mcp'
+import { SessionStore } from '@main/core/store/sessions'
+import { SkillStore } from '@main/core/store/skills'
+import { UsageStore } from '@main/core/store/usage'
+import { CODEX_RATE_TABLE_VERSION } from '@main/core/costs/codex'
+import { seedIfEmpty } from '@main/core/store/seed'
+import { ROSTER_PLUGIN_NAME, writeSkillPluginManifest } from '@main/core/store/skillPlugin'
 import {
   agentsDir,
   agentWorkspaceDir,
@@ -18,7 +18,7 @@ import {
   skillsDir,
   workspaceDir,
   worktreesDir,
-} from '@main/store/paths'
+} from '@main/core/store/paths'
 import { TASKS_SERVER, PLANS_SERVER, MEMORY_SERVER, NOTION_SERVER } from '@shared/mcp'
 import { NO_PROJECT, type Agent, type McpServer } from '@shared/types'
 
@@ -689,7 +689,7 @@ describe('McpStore.install', () => {
 
 describe('AgentStore.update — working directory', () => {
   test('writes the new directory and creates it', async () => {
-    const { AgentStore } = await import('@main/store/agents')
+    const { AgentStore } = await import('@main/core/store/agents')
     const { mkdir: makeDir, writeFile: write } = await import('node:fs/promises')
 
     await makeDir(join(home, 'agents', 'a'), { recursive: true })
@@ -939,19 +939,19 @@ describe('SkillStore — deletion', () => {
 
 describe('withServer', () => {
   test('adds a server the agent did not have', async () => {
-    const { withServer } = await import('@main/store/mcp')
+    const { withServer } = await import('@main/core/store/mcp')
 
     expect(withServer(['github'], 'filesystem', true)).toEqual(['github', 'filesystem'])
   })
 
   test('removes one it did', async () => {
-    const { withServer } = await import('@main/store/mcp')
+    const { withServer } = await import('@main/core/store/mcp')
 
     expect(withServer(['github', 'filesystem'], 'github', false)).toEqual(['filesystem'])
   })
 
   test('adding twice does not duplicate it', async () => {
-    const { withServer } = await import('@main/store/mcp')
+    const { withServer } = await import('@main/core/store/mcp')
 
     // Two clicks on the same chip must not write the name twice into
     // agent.toml, which would then launch the server twice.
@@ -960,13 +960,13 @@ describe('withServer', () => {
   })
 
   test('removing one that was never there is a no-op', async () => {
-    const { withServer } = await import('@main/store/mcp')
+    const { withServer } = await import('@main/core/store/mcp')
 
     expect(withServer(['github'], 'filesystem', false)).toEqual(['github'])
   })
 
   test('does not mutate the list it was given', async () => {
-    const { withServer } = await import('@main/store/mcp')
+    const { withServer } = await import('@main/core/store/mcp')
     const original = ['github']
 
     withServer(original, 'filesystem', true)

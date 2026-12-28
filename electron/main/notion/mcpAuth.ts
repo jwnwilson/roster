@@ -1,15 +1,17 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import type { OAuthClientProvider, OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js'
-import type { Db } from '../db'
+import type { Db } from '../core/db'
 import type { NotionAuthStatus } from '../../../shared/notion'
 import type { SecretBox } from './secretBox'
 
-/** Path of the loopback redirect; the port is chosen per sign-in attempt. */
+/** Path of the redirect Notion sends the person back to. */
 export const NOTION_MCP_CALLBACK_PATH = '/notion/mcp-oauth'
-// The SDK treats a provider without a redirect as a non-interactive grant, so
-// one is always reported. Outside an attempt it is never opened in a browser.
-const IDLE_REDIRECT_URL = `http://127.0.0.1${NOTION_MCP_CALLBACK_PATH}`
+/**
+ * The desktop's loopback origin. The port is chosen per sign-in attempt; the
+ * browser server passes its own public origin instead.
+ */
+export const LOOPBACK_REDIRECT_BASE = 'http://127.0.0.1'
 
 interface StoredCredentials {
   clientInformation?: OAuthClientInformationMixed
@@ -36,10 +38,26 @@ export class NotionMcpAuth implements OAuthClientProvider {
   private pendingAuthorizationUrl: URL | null = null
   private failure: string | null = null
 
-  constructor(private readonly db: Db, private readonly box: SecretBox) {}
+  /**
+   * `redirectBase` is the origin (and any path prefix) the authorization server
+   * redirects to, before the callback path. The desktop keeps loopback.
+   */
+  constructor(
+    private readonly db: Db,
+    private readonly box: SecretBox,
+    private readonly redirectBase: string = LOOPBACK_REDIRECT_BASE,
+  ) {}
 
+  /**
+   * The SDK treats a provider without a redirect as a non-interactive grant, so
+   * one is always reported. Outside an attempt it is never opened in a browser.
+   */
   get redirectUrl(): string {
-    return this.attemptRedirectUrl ?? IDLE_REDIRECT_URL
+    return this.attemptRedirectUrl ?? this.idleRedirectUrl()
+  }
+
+  private idleRedirectUrl(): string {
+    return `${this.redirectBase.replace(/\/+$/, '')}${NOTION_MCP_CALLBACK_PATH}`
   }
 
   get clientMetadata(): OAuthClientMetadata {

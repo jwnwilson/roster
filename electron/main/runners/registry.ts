@@ -22,6 +22,11 @@ export function piRunner(): PiRunner {
   return PI
 }
 
+/** The shell hands Pi a way to open sign-in pages in the person's browser. */
+export function setPiSignInOpener(open: (url: string) => void): void {
+  PI.openUrl = open
+}
+
 /** Loads the SDK and resolves binary paths up front, so the first turn does not pay for them. */
 export async function warmUpRunners(): Promise<void> {
   await Promise.all(
