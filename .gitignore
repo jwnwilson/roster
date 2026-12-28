@@ -26,3 +26,8 @@ out/
 coverage/
 
 /build/desktop/roster-desktop
+
+# Filled-in Roster secrets: only the *.example.yaml templates are tracked.
+deploy/secrets/*.yaml
+!deploy/secrets/*.example.yaml
+*.key
