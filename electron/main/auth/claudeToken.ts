@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { SecretBox } from '../notion/secretBox'
-import { rosterHome } from '../store/paths'
+import { rosterHome } from '../core/store/paths'
 
 /**
  * Roster's own copy of the Claude subscription token, from `claude setup-token`.
