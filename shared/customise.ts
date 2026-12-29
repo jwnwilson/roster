@@ -41,8 +41,12 @@ export function validateCopyName(name: string): string | null {
 /** Null when there is no fork (it is optional) or it looks like a git remote. */
 export function validateForkUrl(url: string | null): string | null {
   if (url === null || url.trim() === '') return null
-  const ok = /^(https:\/\/|ssh:\/\/|git@[^:\s]+:)\S+$/.test(url.trim())
-  return ok ? null : 'The fork URL must be an https, ssh or git@ address.'
+  const trimmed = url.trim()
+  // Credentials in the URL would be stored in the record, shown in the UI and
+  // written to .git/config, so an https URL with userinfo is refused.
+  const hasCredentials = /^https:\/\/[^/\s]*@/.test(trimmed)
+  const ok = !hasCredentials && /^(https:\/\/|ssh:\/\/|git@[^:\s]+:)\S+$/.test(trimmed)
+  return ok ? null : 'The fork URL must be an https, ssh or git@ address, without a password or token in it.'
 }
 
 /**

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { shouldCheckForUpdatesOnLaunch } from '@main/update/updater'
 import {
@@ -35,6 +37,17 @@ describe('consent gate', () => {
     expect(validateForkUrl('ssh://git@host/me/roster.git')).toBeNull()
     expect(validateForkUrl('not a url')).toMatch(/fork URL/)
     expect(canCreate({ name: 'mine', forkUrl: 'nope', acknowledged: true })).toMatch(/fork URL/)
+  })
+
+  test('a fork URL with credentials in it is refused, so a token never reaches the record or .git/config', () => {
+    expect(validateForkUrl('https://user:ghp_secret@github.com/me/roster.git')).toMatch(/fork URL/)
+    expect(validateForkUrl('https://ghp_secret@github.com/me/roster.git')).toMatch(/fork URL/)
+    expect(canCreate({ name: 'mine', forkUrl: 'https://u:t@h/r.git', acknowledged: true })).toMatch(/fork URL/)
+  })
+
+  test('a copy\'s home directory is git-ignored, so its data is never committed', () => {
+    const ignore = readFileSync(join(__dirname, '../../.gitignore'), 'utf8')
+    expect(ignore.split('\n')).toContain('/home/')
   })
 })
 

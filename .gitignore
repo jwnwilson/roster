@@ -26,3 +26,6 @@ out/
 coverage/
 
 /build/desktop/roster-desktop
+
+# a customised copy's ROSTER_HOME (db, agent config) when it sits in its clone
+/home/
